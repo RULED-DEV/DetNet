@@ -1,0 +1,195 @@
+// Minimal TCP host/client with a password handshake.
+//
+// Usage:
+//   dotnet run -- host 5000 mypassword
+//   dotnet run -- join 127.0.0.1 5000 mypassword
+//
+// Messages are newline-delimited text, so each line you type is one message.
+
+using System.Net;
+using System.Net.Sockets;
+using System.Text;
+using Open.Nat;
+
+using var udp = new UdpClient(new IPEndPoint(IPAddress.Any, 0));
+IPEndPoint? ip = await IPGetter.getPubIP(udp);
+if(ip != null) Console.WriteLine(ip.Address);
+
+// if we need to wait for a connection we use async Task or else it terminates prematurely
+async Task getCommand(){
+    // used to allow user to activate functions from console
+
+    Console.WriteLine("welcome to Determanistic Networking");
+    Console.WriteLine("please enter your command");
+    // opening message
+    Console.WriteLine("1: host");
+    Console.WriteLine("2: join");
+    // list of options
+
+    string command = Console.ReadLine();
+    if(command == "1" || command == "host"){
+        // user is host
+        await RunHost();
+    }
+    if(command == "2" || command == "join"){
+        // user joins host
+        Console.WriteLine("host : ");
+        string inp1 = Console.ReadLine();
+        Console.WriteLine("port : ");
+        int inp2 = int.Parse(Console.ReadLine());
+        await RunClient(inp1,inp2,"pass");
+    }
+}
+
+// always use await with async Task functions
+//await getCommand();
+
+static async Task RunHost()
+{
+    string password = "pass";
+
+    var listener = new TcpListener(IPAddress.Any, 0);
+    listener.Start();
+    int port = ((IPEndPoint)listener.LocalEndpoint).Port;
+    string addr = await GetPublicIP();
+    var (device, mapping) = await OpenPort(port);
+    if(addr == null){addr = "COULDNT RETRIEVE ADDRESS";}
+    Console.WriteLine($"Listening on port {port}. Waiting for a peer...");
+    Console.WriteLine($"your port is {port}");
+    Console.WriteLine($"your IP address is {addr}");
+
+    try
+    {
+        while (true)
+        {
+            TcpClient client = await listener.AcceptTcpClientAsync();
+            Console.WriteLine($"Incoming connection from {client.Client.RemoteEndPoint}");
+
+            if (await CheckPassword(client, password)) // password is autimatically set for now
+            {
+                Console.WriteLine("You are connected. Type to chat, Ctrl+C to quit.");
+                await RunChat(client);
+                break; // one peer only for now
+            }
+
+            Console.WriteLine("Wrong password or timed out. Connection rejected.");
+            client.Dispose();
+        }
+    }
+    finally
+    {
+        listener.Stop();
+        if (device != null && mapping != null)
+            await device.DeletePortMapAsync(mapping);
+    }
+}
+
+static async Task<(NatDevice? device, Mapping? mapping)> OpenPort(int port)
+{
+    try
+    {
+        var discoverer = new NatDiscoverer();
+        using var cts = new CancellationTokenSource(5000);
+        NatDevice device = await discoverer.DiscoverDeviceAsync(PortMapper.Upnp, cts);
+
+        var mapping = new Mapping(Protocol.Tcp, port, port, "DetNet");
+        await device.CreatePortMapAsync(mapping);
+        Console.WriteLine("Router port opened via UPnP.");
+        return (device, mapping);
+    }
+    catch (Exception ex)
+    {
+        Console.WriteLine($"UPnP failed ({ex.Message}). You may need to forward the port manually.");
+        return (null, null);
+    }
+}
+
+static async Task<string?> GetPublicIP()
+{
+    try
+    {
+        using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(5) };
+        return (await http.GetStringAsync("https://api.ipify.org")).Trim();
+    }
+    catch { return null; }
+}
+
+static async Task<bool> CheckPassword(TcpClient client, string password)
+{
+    try
+    {
+        var stream = client.GetStream();
+        var reader = new StreamReader(stream, Encoding.UTF8, leaveOpen: true);
+        var writer = new StreamWriter(stream, Encoding.UTF8, leaveOpen: true) { AutoFlush = true };
+
+        // Don't let a silent connection hang the host forever.
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        string? received = await reader.ReadLineAsync(timeout.Token);
+
+        if (received == password)
+        {
+            await writer.WriteLineAsync("OK");
+            return true;
+        }
+
+        await writer.WriteLineAsync("DENIED");
+        return false;
+    }
+    catch (Exception ex) when (ex is OperationCanceledException or IOException)
+    {
+        return false;
+    }
+}
+
+static async Task RunClient(string host, int port, string password)
+{
+    var client = new TcpClient();
+    Console.WriteLine($"Connecting to {host}:{port}...");
+    await client.ConnectAsync(host, port);
+
+    var stream = client.GetStream();
+    var reader = new StreamReader(stream, Encoding.UTF8, leaveOpen: true);
+    var writer = new StreamWriter(stream, Encoding.UTF8, leaveOpen: true) { AutoFlush = true };
+
+    await writer.WriteLineAsync(password);
+    string? reply = await reader.ReadLineAsync();
+
+    if (reply != "OK")
+    {
+        Console.WriteLine("Host rejected the password.");
+        client.Dispose();
+        return;
+    }
+
+    Console.WriteLine("Connected. Type to chat, Ctrl+C to quit.");
+    await RunChat(client);
+}
+
+// Shared by both sides: read and write at the same time until either side disconnects.
+static async Task RunChat(TcpClient client)
+{
+    using (client)
+    {
+        var stream = client.GetStream();
+        var reader = new StreamReader(stream, Encoding.UTF8);
+        var writer = new StreamWriter(stream, Encoding.UTF8) { AutoFlush = true };
+
+        Task receive = Task.Run(async () =>
+        {
+            string? line;
+            while ((line = await reader.ReadLineAsync()) != null)
+                Console.WriteLine($"Peer: {line}");
+            Console.WriteLine("Peer disconnected.");
+        });
+
+        Task send = Task.Run(async () =>
+        {
+            string? line;
+            while ((line = Console.ReadLine()) != null)
+                await writer.WriteLineAsync(line);
+        });
+
+        // Finish when either direction ends.
+        await Task.WhenAny(receive, send);
+    }
+}
