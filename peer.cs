@@ -25,6 +25,7 @@ public class UdpPeer
     readonly UdpClient udp;
     readonly IPEndPoint remote;
     readonly byte[] tag;
+    // used to verify that the message came from a trusted client (someone who knows the password)
 
     volatile bool connected; // set when we receive a PunchAck
     volatile bool peerLeft;
@@ -34,17 +35,20 @@ public class UdpPeer
         this.udp = udp;
         this.remote = remote;
         tag = SHA256.HashData(Encoding.UTF8.GetBytes(password)).AsSpan(0, 8).ToArray();
+        // initialises the UdpPeer
     }
 
     public async Task RunAsync()
     {
         DisableConnReset();
+        // makes sure we dont recieve a connection reset error
 
         using var cts = new CancellationTokenSource();
 
         // The receive loop runs for the whole session, including while punching,
         // and keeps answering the peer's Punch packets even after we are connected.
         Task receiver = ReceiveLoop(cts.Token);
+        // this is always running
 
         Console.WriteLine($"Punching toward {remote} (up to 30 seconds)...");
         if (!await PunchAsync(TimeSpan.FromSeconds(30)))
@@ -52,14 +56,17 @@ public class UdpPeer
             Console.WriteLine("Could not connect. Check the address and password, and make sure the other side is running.");
             cts.Cancel();
             return;
+            // connection ends if time runs out
         }
 
         Console.WriteLine("Connected! Type to chat. Type /quit to leave.");
         Task keepAlive = KeepAliveLoop(cts.Token);
-
+        // keeps connection alive
         await InputLoop();
+        // awaits input
 
         cts.Cancel();
+        // when inputloop cancels we end connection
     }
 
     // Send Punch packets until a PunchAck comes back (or we time out).
@@ -70,6 +77,7 @@ public class UdpPeer
         {
             await Send(Punch);
             await Task.Delay(300);
+            // every 300ms it sends a new punch packet until we exceed the time in timeout
         }
         return connected;
     }
@@ -78,11 +86,13 @@ public class UdpPeer
     {
         while (!ct.IsCancellationRequested)
         {
+            // while not cancelled
             UdpReceiveResult r;
             try
             {
                 r = await udp.ReceiveAsync(ct);
             }
+            // checks if we recieve anythinh
             catch (OperationCanceledException) { return; }
             catch (ObjectDisposedException) { return; }
             catch (SocketException) { continue; } // e.g. ICMP "port unreachable"; just keep listening
@@ -94,6 +104,7 @@ public class UdpPeer
             byte[] d = r.Buffer;
             if (d.Length < 1 + tag.Length) continue;
             if (!CryptographicOperations.FixedTimeEquals(d.AsSpan(1, tag.Length), tag)) continue;
+            // checks packet length and then checks the tag is correct (I.E sender knows the password)
 
             switch (d[0])
             {
@@ -119,6 +130,7 @@ public class UdpPeer
 
                 // KeepAlive needs no action: receiving it is the point.
             }
+            // all the cases of recieving data
         }
     }
 
@@ -158,6 +170,7 @@ public class UdpPeer
             {
                 await Task.Delay(TimeSpan.FromSeconds(15), ct);
                 await Send(KeepAlive);
+                // sends a packet every 15 seconds to keep us alive
             }
         }
         catch (OperationCanceledException) { }
@@ -170,10 +183,11 @@ public class UdpPeer
         buf[0] = type;
         tag.CopyTo(buf, 1);
         if (payload != null) payload.CopyTo(buf, 1 + tag.Length);
-
+        // loads new packet with data, tag and type
         try
         {
             await udp.SendAsync(buf, buf.Length, remote);
+            // sends data once
         }
         catch (SocketException) { } // UDP is best-effort; a failed send is just a lost packet
         catch (ObjectDisposedException) { }

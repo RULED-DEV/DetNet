@@ -16,3 +16,4 @@ C:\Games Development\DetNet\obj\Debug\net11.0\ref\DetNet.dll
 C:\Games Development\DetNet\obj\Debug\net11.0\DetNet.csproj.Up2Date
 C:\Games Development\DetNet\bin\Debug\net11.0\Open.Nat.dll
 C:\Games Development\DetNet\obj\Debug\net11.0\DetNet.csproj.AssemblyReference.cache
+C:\Games Development\DetNet\obj\Debug\net11.0\DetNet.sourcelink.json
