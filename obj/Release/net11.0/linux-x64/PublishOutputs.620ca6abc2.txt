@@ -1,0 +1,2 @@
+C:\Games Development\DetNet\bin\Release\net11.0\linux-x64\publish\DetNet.pdb
+C:\Games Development\DetNet\bin\Release\net11.0\linux-x64\publish\DetNet
