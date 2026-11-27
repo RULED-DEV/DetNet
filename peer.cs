@@ -97,8 +97,10 @@ public class UdpPeer
             catch (ObjectDisposedException) { return; }
             catch (SocketException) { continue; } // e.g. ICMP "port unreachable"; just keep listening
 
+            Console.WriteLine($"[debug] {r.Buffer.Length} bytes from {r.RemoteEndPoint}");
+
             // 1. Only accept packets from the peer we expect.
-            if (!r.RemoteEndPoint.Equals(remote)) continue;
+            //if (!r.RemoteEndPoint.Equals(remote)) continue;
 
             // 2. Must be long enough and carry the right password tag.
             byte[] d = r.Buffer;

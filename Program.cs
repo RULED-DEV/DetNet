@@ -30,6 +30,10 @@ using var udp = new UdpClient(new IPEndPoint(IPAddress.Any, localPort));
 if (mode == "2")
 {
     IPEndPoint? pub = await IPGetter.getPubIP(udp);
+    string outp = IPEncoder.EncodeAddr(pub);
+    Console.WriteLine(outp);
+    IPEncoder.DecodeAddr(outp);  
+
     if (pub == null)
     {
         Console.WriteLine("No STUN server responded.");
