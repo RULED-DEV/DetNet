@@ -115,7 +115,7 @@ public static class IPEncoder{
             }
         }
 
-        IP.RemoveAt(IP.Length-1);
+        //IP.RemoveAt(IP.Length-1);
         // removes hanging dot
 
         IPEndPoint RetIP = new IPEndPoint(IPAddress.Parse(IP), port);

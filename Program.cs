@@ -30,26 +30,24 @@ using var udp = new UdpClient(new IPEndPoint(IPAddress.Any, localPort));
 if (mode == "2")
 {
     IPEndPoint? pub = await IPGetter.getPubIP(udp);
-    string outp = IPEncoder.EncodeAddr(pub);
-    Console.WriteLine(outp);
-    IPEncoder.DecodeAddr(outp);  
 
     if (pub == null)
     {
         Console.WriteLine("No STUN server responded.");
         return;
     }
-    Console.WriteLine($"Your public address: {pub}  <- send this to the other user");
+    Console.WriteLine($"Your code is: {IPEncoder.EncodeAddr(pub)}  <- send this to the other user");
 }
 
-Console.Write("peer address (ip:port): ");
-if (!IPEndPoint.TryParse(Console.ReadLine() ?? "", out IPEndPoint? peer))
-{
-    Console.WriteLine("Invalid address. Use the form 203.0.113.5:54321");
+Console.Write("peer code:");
+Console.Write("peer code:");
+string peer = Console.ReadLine();
+if(peer.Length != 8){
+    Console.WriteLine("invalid code length");
     return;
 }
 
 Console.Write("password: ");
 string password = Console.ReadLine() ?? "";
 
-await new UdpPeer(udp, peer, password).RunAsync();
+await new UdpPeer(udp, IPEncoder.DecodeAddr(peer), password).RunAsync();
