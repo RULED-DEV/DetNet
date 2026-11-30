@@ -1,14 +1,10 @@
 {
   "version": 2,
-  "dgSpecHash": "tlAvtRNhv2E=",
+  "dgSpecHash": "g6Df01OtToo=",
   "success": true,
   "projectFilePath": "C:\\Games Development\\DetNet\\DetNet.csproj",
   "expectedPackageFiles": [
-    "C:\\Users\\Finnz\\.nuget\\packages\\microsoft.net.illink.tasks\\11.0.0\\microsoft.net.illink.tasks.11.0.0.nupkg.sha512",
-    "C:\\Users\\Finnz\\.nuget\\packages\\open.nat\\2.1.0\\open.nat.2.1.0.nupkg.sha512",
-    "C:\\Users\\Finnz\\.nuget\\packages\\microsoft.netcore.app.runtime.linux-x64\\11.0.0\\microsoft.netcore.app.runtime.linux-x64.11.0.0.nupkg.sha512",
-    "C:\\Users\\Finnz\\.nuget\\packages\\microsoft.aspnetcore.app.runtime.linux-x64\\11.0.0\\microsoft.aspnetcore.app.runtime.linux-x64.11.0.0.nupkg.sha512",
-    "C:\\Users\\Finnz\\.nuget\\packages\\microsoft.netcore.app.host.linux-x64\\11.0.0\\microsoft.netcore.app.host.linux-x64.11.0.0.nupkg.sha512"
+    "C:\\Users\\Finnz\\.nuget\\packages\\open.nat\\2.1.0\\open.nat.2.1.0.nupkg.sha512"
   ],
   "logs": [
     {

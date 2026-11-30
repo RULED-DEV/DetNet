@@ -7,31 +7,25 @@ public static class IPEncoder{
     const string CodeList = "qwertyuiopasdfghjklzxcvbnmQWERTYUIPASDFGHJKLZXCVBNM123456789,.+-";
     // 64 characters long, 6 bytes
 
+    static bool DEBUG = false;
+
     public static string EncodeAddr(IPEndPoint ip){
         // checks may need to be made if system ever needs to accept IPv6 addresses
-
+        if(DEBUG){
+            Console.WriteLine(ip.Address);
+            Console.WriteLine(ip.Port);
+            // writes our public IP/port so we can verify that code is encoded/decoded properly
+        }
+        
         BitArray BitList = new BitArray([.. ip.Address.GetAddressBytes(), .. BitConverter.GetBytes((ushort)ip.Port)]);
         // ip address and port number are converted to a 48 bit array, 32 to ip, 16 to port
 
         string output = "";
         for(int i = 0; i < 8; i++){ 
             // 48/6 = 8, so we need to loop 8 times to convert the BitList
-            BitArray LocArr = new BitArray([
-                BitList[i*6],
-                BitList[(i*6)+1],
-                BitList[(i*6)+2],
-                BitList[(i*6)+3],
-                BitList[(i*6)+4],
-                BitList[(i*6)+5],
-            ]);
-            // grabs 6 bits from BitList
 
-            int[] copy = new int[1];
-            LocArr.CopyTo(copy,0);
-            // 6 bits are converted to an integer
-
-            output += CodeList[copy[0]];
-            // integer is used to add character to the output.
+            output += CodeList[ArrayRangeToInt(BitList,i*6,6)];
+            // array is converted to character position in CodeList
         }
 
         return output;
@@ -64,54 +58,14 @@ public static class IPEncoder{
             // we now convert sets of 8 bits into bytes
             if(i < 4){
                 // IP
-                BitArray LocArr = new BitArray([
-                    BitList[i*8],
-                    BitList[(i*8)+1],
-                    BitList[(i*8)+2],
-                    BitList[(i*8)+3],
-                    BitList[(i*8)+4],
-                    BitList[(i*8)+5],
-                    BitList[(i*8)+6],
-                    BitList[(i*8)+7],
-                ]);
-                // aquires our 8 bits
-
-                int[] copy = new int[1];
-                LocArr.CopyTo(copy,0);
-                // bits converted to number
-
-                IP += copy[0].ToString();
+                IP += ArrayRangeToInt(BitList,i*8,8).ToString();
                 IP += ".";
-                // adds number to IP, adds . to make it legable
+                // converts array to IP, adds . to make it legable
             }
             else{
                 // port
-                BitArray LocArr = new BitArray([
-                    BitList[i*8],
-                    BitList[(i*8)+1],
-                    BitList[(i*8)+2],
-                    BitList[(i*8)+3],
-                    BitList[(i*8)+4],
-                    BitList[(i*8)+5],
-                    BitList[(i*8)+6],
-                    BitList[(i*8)+7],
-                    BitList[(i*8)+8],
-                    BitList[(i*8)+9],
-                    BitList[(i*8)+10],
-                    BitList[(i*8)+11],
-                    BitList[(i*8)+12],
-                    BitList[(i*8)+13],
-                    BitList[(i*8)+14],
-                    BitList[(i*8)+15],
-                ]);
-                // aquires 16 bits for the port
-
-                int[] copy = new int[1];
-                LocArr.CopyTo(copy,0);
-                // converts bits to integer
-
-                port = copy[0];
-                // integer is converted to port
+                port = ArrayRangeToInt(BitList,i*8,16);
+                // bits are converted to port number
             }
         }
 
@@ -122,5 +76,19 @@ public static class IPEncoder{
         // takes IP and port values and applies them to a IPEndPoint
 
         return RetIP;
+    }
+
+    public static int ArrayRangeToInt(BitArray arr, int pos, int range){
+        // pos is where we start from
+        // range is how many bits we extract
+        BitArray LocArr = new BitArray(range);
+        for(int i = 0; i < range; i++){
+            LocArr[i] = arr[pos+i];
+        }
+        // peels of a number of bits from arr
+        int[] copy = new int[1];
+        LocArr.CopyTo(copy,0);
+        // LocArr is then converted to an integer
+        return copy[0];
     }
 }
