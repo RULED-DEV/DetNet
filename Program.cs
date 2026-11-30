@@ -41,7 +41,7 @@ if (mode == "2")
 
 Console.Write("peer code:");
 string peer = Console.ReadLine();
-if(peer.Length != 8){
+if(peer.Length != 8 && peer.Length != 10){
     Console.WriteLine("invalid code length");
     return;
 }
