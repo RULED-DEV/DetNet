@@ -4,11 +4,12 @@ public struct ClientInfo{
     string code; // clients code
 }
 
-public struct Message{
+public struct MessageData{
     // this is used to record an outgoing message
 
     byte[] Message; // message to be sent
     bool FullSend; // determines if message will resend periodically or only when recieving a message
     byte MessageID; // copy of the messages ID
-    byte ClientID; // recipients client ID
+    byte SenderID; // ID of the sender
+    byte recieverID; // ID of client who will recieve message
 }

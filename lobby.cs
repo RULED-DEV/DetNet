@@ -40,8 +40,8 @@ public class NetLobby{
     List<byte> MessageCodes = new List<byte>(); // lists all other valid message codes
     
     // list of messages
-    List<Message> MessageList = new List<Message>(); // list of all outgoing messages
-    List<Message> Recieved = new List<Message>(); // any commands the Lobby has to act upon (such as Disconnects or changing host)
+    List<MessageData> MessageList = new List<MessageData>(); // list of all outgoing messages
+    List<MessageData> Recieved = new List<MessageData>(); // any commands the Lobby has to act upon (such as Disconnects or changing host)
 
     readonly UdpClient udp;
     readonly IPEndPoint IP;
