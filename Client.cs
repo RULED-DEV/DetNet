@@ -40,22 +40,26 @@ public class NetClient{
 
     // networking info
     public byte? PID = null; // players ID, used to identify the Client
-    public string? PCode = null; // Client code, used for networking to the Client (is passed to Lobby)
+    public string? ClientCode = null; // Client code, used for networking to the Client (is passed to Lobby)
     string? LobbyCode = null; // Lobby code, used to send data to the Lobby
     List<byte> PlayerIDs = new List<byte>(); // list of other Client IDs, used to dictate who recieves messages
 
     readonly UdpClient udp;
     readonly IPEndPoint IP;
 
-    public NetClient(UdpClient upd, IPEndPoint IP, string code){
+    public NetClient(UdpClient upd, string code){
         // initialises Client variables
-        this.udp = udp;
-        this.IP = IP;
         LobbyCode = code;
-        Pcode = IPEncoder.EncodeAddr(IP);
-
+        IPEndPoint? pub = await IPGetter.getPubIP(udp);
+        ClientCode = IPEncoder.EncodeAddr(pub);
+        // gets users IP and encodes it
+        
+        this.udp = udp;
+        this.IP = IPEncoder.DecodeAddr(LobbyCode);
+        // LobbyCode is used to get an endpoint which leads to the lobby
+        
         // connection message to lobby is added to MessageList
-        SendData(Pcode, Connect, (byte)1); // ID 1 is the lobby ID
+        SendData(ClientCode, Connect, (byte)1); // ID 1 is the lobby ID
     }
 
     public async Task ClientHandler(){
@@ -107,6 +111,27 @@ public class NetClient{
         }
     }
 
+    public async Task SendManager(){
+        // handles sending messages from the MessageList
+        foreach(MessageData M in MessageList){
+            // goes through each message
+            // type, ID, sender, reciever, content
+            byte[] packet = [.. M.type, .. M.MessageID, .. M.SenderID, .. M.recieverID, M.Message];
+            // builds packet
+        
+            // any security nonsense goes here
+
+            // timer/fullSend logic needed
+            try
+            {
+                await udp.SendAsync(packet, packet.Length, IP);
+                // sends data to Lobby
+            }
+            catch (SocketException) { }
+            catch (ObjectDisposedException) { }
+        }
+    }
+
     public void SendData(var data, byte type, byte recipient){ 
         // purpose : adds a new Message to the MessageList with data/recipients/type
         
@@ -131,11 +156,10 @@ public class NetClient{
         }
         // data is now an array of bytes
 
-        byte[] packet = [.. type,.. ContentBytes]; // type,ID,content
-
         MessageData M = new MessageData(
-            Message = packet;
+            Message = ContentBytes;
             FullSend = true;
+            type = type;
             MessageID = AssignNewMessID();
             SenderID = PID;
             recieverID = recipient;
