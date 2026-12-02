@@ -19,6 +19,8 @@ using System.Net;
 using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
+using System.Runtime.InteropServices;
 
 public class NetClient{
 
@@ -26,13 +28,15 @@ public class NetClient{
     const byte Blank = 1; // no function, used for keepalives and initial connection
     const byte Ack = 2; // acknowledge prior message, packets sent with this type need to include the message ID they acknowledge
     const byte Disconnect = 3; // Client wishes to leave the Lobby
+    const byte Connect = 4; // client wants to connect to server
+    const byte LobbResponse = 5; // used for when the lobby needs to return player data
 
     // supplied message codes
     List<byte> MessageCodes = new List<byte>(); // lists all other valid message codes
 
     // list of messages
-    List<Message> MessageList = new List<Message>(); // list of messages being sent/acknowledged
-    public List<Message> Recieved = new List<Message>(); // list of recieved messages that are to be acted upon
+    List<MessageData> MessageList = new List<MessageData>(); // list of messages being sent/acknowledged
+    public List<MessageData> Recieved = new List<MessageData>(); // list of recieved messages that are to be acted upon
 
     // networking info
     public byte? PID = null; // players ID, used to identify the Client
@@ -43,10 +47,134 @@ public class NetClient{
     readonly UdpClient udp;
     readonly IPEndPoint IP;
 
-    public NetClient(UdpClient upd, IPEndPoint IP){
-        // initialises Client values
+    public NetClient(UdpClient upd, IPEndPoint IP, string code){
+        // initialises Client variables
         this.udp = udp;
         this.IP = IP;
+        LobbyCode = code;
+        Pcode = IPEncoder.EncodeAddr(IP);
+
+        // connection message to lobby is added to MessageList
+        SendData(Pcode, Connect, (byte)1); // ID 1 is the lobby ID
+    }
+
+    public async Task ClientHandler(){
+        // main loop, handles sending messages from MessageList and recieving messages from Lobby
+
+        DisableConnReset();
+        // prevents windows error
+
+        using var cts = new CancellationTokenSource();
+        Task receiver = RecieveLoop(cts.Token);
+        // recieves inbound data
+
+        RecieveManager();
+        // manages the Recieved List
+
+        await SendManager();
+        // sends messages in MessageList
+
+        if(PlayerIDs.Count > 0){
+            // we are connected to a lobby
+
+        }
+    }
+
+    public async Task ReceiveLoop(CancellationToken ct){
+        while (!ct.IsCancellationRequested){
+            // while not cancelled
+            UdpReceiveResult r;
+            try
+            {
+                r = await udp.ReceiveAsync(ct);
+            }
+            catch (OperationCanceledException) { return; }
+            catch (ObjectDisposedException) { return; }
+            catch (SocketException) { continue; }
+            // try to recieve any inbound UDP data
+
+            // security checks for data go here
+
+            MessageData M = MemoryMarshal.Read<MessageData>(r.buffer);
+            Recieved.Add(M);
+            // adds inbound message data to Recieved to be acted upon later
+        }
+    }
+
+    RecieveManager(){
+        foreach(MessageData D in Recieved){
+            // acts on recieved data
+        }
+    }
+
+    public void SendData(var data, byte type, byte recipient){ 
+        // purpose : adds a new Message to the MessageList with data/recipients/type
+        
+        // detect var data type
+        byte[] ContentBytes;
+        if(data is string || data is char){ // for text
+            ContentBytes = Encoding.UTF8.GetBytes(data);
+        }
+        else if(data is int || data is float || data is bool || data is double || data is long){ // for numbers
+            ContentBytes = BitConverter.GetBytes(data);
+        }
+        else if(data.IsClass){ // for classes/objects
+            ContentBytes = JsonSerializer.SerializeToUtf8Bytes(data);
+        }
+        else if(data.IsValueType && !type.IsEnum){ // for structs
+            ContentBytes = MemoryMarshal.AsBytes(MemoryMarshal.CreateReadOnlySpan(ref data, 1)).ToArray();
+        }
+        else{
+            // in case an unsupported data type is passed
+            Console.WriteLine("data type not supported");
+            return;
+        }
+        // data is now an array of bytes
+
+        byte[] packet = [.. type,.. ContentBytes]; // type,ID,content
+
+        MessageData M = new MessageData(
+            Message = packet;
+            FullSend = true;
+            MessageID = AssignNewMessID();
+            SenderID = PID;
+            recieverID = recipient;
+        );
+
+        MessageList.Add();
+    }
+
+    byte AssignNewMessID(){
+        byte ID = 1;
+        for(int i = 0; i < MessageList.Count; i++){
+            if(MessageList[i].MessageID == ID){
+                ID = MessageList[i].MessageID + 1;
+            }
+        }
+        // goes through all sent messages, ensures no 2 IDs are the same
+
+        // additional check so byte doesnt overflow would be good
+        return byte;
+    }
+
+    void DisableConnReset(){
+        if (!OperatingSystem.IsWindows()) return;
+        try{
+            const int SIO_UDP_CONNRESET = -1744830452; // 0x9800000C
+            udp.Client.IOControl((IOControlCode)SIO_UDP_CONNRESET, new byte[] { 0 }, null);
+        }
+        catch { }
+    }
+
+    async Task KeepAliveLoop(CancellationToken ct){
+        try{
+            while (!ct.IsCancellationRequested){
+                await Task.Delay(TimeSpan.FromSeconds(15), ct);
+                await Send(KeepAlive);
+                // sends a packet every 15 seconds to keep us alive
+            }
+        }
+        catch (OperationCanceledException) { }
     }
 
     // Functions : 
