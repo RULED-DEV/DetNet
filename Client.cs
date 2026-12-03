@@ -45,7 +45,7 @@ public class NetClient{
     List<byte> PlayerIDs = new List<byte>(); // list of other Client IDs, used to dictate who recieves messages
 
     readonly UdpClient udp;
-    readonly IPEndPoint IP;
+    readonly public IPEndPoint IP;
 
     public double ResendTime = 0.02;
     public int MaxSends = 1500; // max tries for sending data (tries to send about for about 30 seconds);
@@ -53,8 +53,8 @@ public class NetClient{
     public NetClient(UdpClient upd, string code){
         // initialises Client variables
         LobbyCode = code;
-        IPEndPoint? pub = await IPGetter.getPubIP(udp);
-        ClientCode = IPEncoder.EncodeAddr(pub);
+        IPEndPoint? userIP = await IPGetter.getPubIP(udp);
+        ClientCode = IPEncoder.EncodeAddr(userIP);
         // gets users IP and encodes it
         
         this.udp = udp;

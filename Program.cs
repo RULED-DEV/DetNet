@@ -29,14 +29,14 @@ using var udp = new UdpClient(new IPEndPoint(IPAddress.Any, localPort));
 
 if (mode == "2")
 {
-    IPEndPoint? pub = await IPGetter.getPubIP(udp);
+    IPEndPoint? userIP = await IPGetter.getPubIP(udp);
 
-    if (pub == null)
+    if (userIP == null)
     {
         Console.WriteLine("No STUN server responded.");
         return;
     }
-    Console.WriteLine($"Your code is: {IPEncoder.EncodeAddr(pub)}  <- send this to the other user");
+    Console.WriteLine($"Your code is: {IPEncoder.EncodeAddr(userIP)}  <- send this to the other user");
 }
 
 Console.Write("peer code:");
