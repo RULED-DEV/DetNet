@@ -47,6 +47,9 @@ public class NetClient{
     readonly UdpClient udp;
     readonly IPEndPoint IP;
 
+    public double ResendTime = 0.02;
+    public int MaxSends = 1500; // max tries for sending data (tries to send about for about 30 seconds);
+
     public NetClient(UdpClient upd, string code){
         // initialises Client variables
         LobbyCode = code;
@@ -115,20 +118,30 @@ public class NetClient{
         // handles sending messages from the MessageList
         foreach(MessageData M in MessageList){
             // goes through each message
-            // type, ID, sender, reciever, content
-            byte[] packet = [.. M.type, .. M.MessageID, .. M.SenderID, .. M.recieverID, M.Message];
-            // builds packet
-        
+            
             // any security nonsense goes here
+            if(M.fullSend || M.tries == 0){ // only fullsend packets resend, if tries is 0 we havent sent yet
+                if(Environment.TickCount64 - M.LastSent >= ResendTime || M.tries == 0){ // after packet has waited we send
 
-            // timer/fullSend logic needed
-            try
-            {
-                await udp.SendAsync(packet, packet.Length, IP);
-                // sends data to Lobby
+                    // type, ID, sender, reciever, content
+                    byte[] packet = [.. M.type, .. M.MessageID, .. M.SenderID, .. M.recieverID, M.Message];
+                    // builds packet
+                    
+                    try{
+                        await udp.SendAsync(packet, packet.Length, IP);
+                        // sends data to Lobby
+                    }
+                    catch (SocketException) { }
+                    catch (ObjectDisposedException) { }
+                    
+                    M.LastSent = Environment.TickCount64;
+                    M.tries ++;
+                    // updates Message
+                }
             }
-            catch (SocketException) { }
-            catch (ObjectDisposedException) { }
+            if(M.tries > MaxSends){
+                // connection issue, need to try and reconnect
+            }
         }
     }
 
@@ -158,8 +171,12 @@ public class NetClient{
 
         MessageData M = new MessageData(
             Message = ContentBytes;
-            FullSend = true;
             type = type;
+
+            FullSend = true;
+            LastSent = Environment.TickCount64;
+            tries = 0;
+
             MessageID = AssignNewMessID();
             SenderID = PID;
             recieverID = recipient;
