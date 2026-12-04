@@ -39,7 +39,7 @@ public class NetClient{
     public List<MessageData> Recieved = new List<MessageData>(); // list of recieved messages that are to be acted upon
 
     // networking info
-    public byte? PID = null; // players ID, used to identify the Client
+    public byte PID = 0; // players ID, used to identify the Client
     public string? ClientCode = null; // Client code, used for networking to the Client (is passed to Lobby)
     string? LobbyCode = null; // Lobby code, used to send data to the Lobby
     List<byte> PlayerIDs = new List<byte>(); // list of other Client IDs, used to dictate who recieves messages
@@ -50,15 +50,15 @@ public class NetClient{
     public double ResendTime = 0.02;
     public int MaxSends = 1500; // max tries for sending data (tries to send about for about 30 seconds);
 
-    public NetClient(UdpClient upd, string code){
+    public NetClient(UdpClient udp, string LobbCode, string UsrCode){
         // initialises Client variables
-        LobbyCode = code;
-        IPEndPoint? userIP = await IPGetter.getPubIP(udp);
-        ClientCode = IPEncoder.EncodeAddr(userIP);
+        LobbyCode = LobbCode;
+        IPEndPoint? userIP = IPEncoder.DecodeAddr(UsrCode);
+        ClientCode = UsrCode;
         // gets users IP and encodes it
         
         this.udp = udp;
-        this.IP = IPEncoder.DecodeAddr(LobbyCode);
+        this.IP = IPEncoder.DecodeAddr(LobbCode);
         // LobbyCode is used to get an endpoint which leads to the lobby
         
         // connection message to lobby is added to MessageList
@@ -72,7 +72,7 @@ public class NetClient{
         // prevents windows error
 
         using var cts = new CancellationTokenSource();
-        Task receiver = RecieveLoop(cts.Token);
+        await ReceiveLoop(cts.Token);
         // recieves inbound data
 
         RecieveManager();
@@ -88,27 +88,29 @@ public class NetClient{
     }
 
     public async Task ReceiveLoop(CancellationToken ct){
-        while (!ct.IsCancellationRequested){
-            // while not cancelled
-            UdpReceiveResult r;
-            try
-            {
-                r = await udp.ReceiveAsync(ct);
-            }
-            catch (OperationCanceledException) { return; }
-            catch (ObjectDisposedException) { return; }
-            catch (SocketException) { continue; }
-            // try to recieve any inbound UDP data
+        // while (!ct.IsCancellationRequested){
+        //     // while not cancelled
+        //     UdpReceiveResult r;
+        //     try
+        //     {
+        //         r = await udp.ReceiveAsync(ct);
+        //     }
+        //     catch (OperationCanceledException) { return; }
+        //     catch (ObjectDisposedException) { return; }
+        //     catch (SocketException) { continue; }
+        //     // try to recieve any inbound UDP data
 
-            // security checks for data go here
+        //     // security checks for data go here
 
-            MessageData M = MemoryMarshal.Read<MessageData>(r.buffer);
-            Recieved.Add(M);
-            // adds inbound message data to Recieved to be acted upon later
-        }
+        //     MessageData M = MemoryMarshal.Read<MessageData>(r.buffer);
+        //     Recieved.Add(M);
+        //     // adds inbound message data to Recieved to be acted upon later
+        // }
+
+        // additional work needed
     }
 
-    RecieveManager(){
+    void RecieveManager(){
         foreach(MessageData D in Recieved){
             // acts on recieved data
         }
@@ -116,15 +118,16 @@ public class NetClient{
 
     public async Task SendManager(){
         // handles sending messages from the MessageList
-        foreach(MessageData M in MessageList){
+        for(int i = 0; i < MessageList.Count; i++){
             // goes through each message
+            MessageData M = MessageList[i];
             
             // any security nonsense goes here
-            if(M.fullSend || M.tries == 0){ // only fullsend packets resend, if tries is 0 we havent sent yet
+            if(M.FullSend || M.tries == 0){ // only fullsend packets resend, if tries is 0 we havent sent yet
                 if(Environment.TickCount64 - M.LastSent >= ResendTime || M.tries == 0){ // after packet has waited we send
 
                     // type, ID, sender, reciever, content
-                    byte[] packet = [.. M.type, .. M.MessageID, .. M.SenderID, .. M.recieverID, M.Message];
+                    byte[] packet = [M.type,M.MessageID,M.SenderID,M.recieverID, .. M.Message];
                     // builds packet
                     
                     try{
@@ -145,7 +148,7 @@ public class NetClient{
         }
     }
 
-    public void SendData(var data, byte type, byte recipient){ 
+    public void SendData(string data, byte type, byte recipient){ 
         // purpose : adds a new Message to the MessageList with data/recipients/type
         
         // detect var data type
@@ -153,15 +156,15 @@ public class NetClient{
         if(data is string || data is char){ // for text
             ContentBytes = Encoding.UTF8.GetBytes(data);
         }
-        else if(data is int || data is float || data is bool || data is double || data is long){ // for numbers
-            ContentBytes = BitConverter.GetBytes(data);
-        }
-        else if(data.IsClass){ // for classes/objects
-            ContentBytes = JsonSerializer.SerializeToUtf8Bytes(data);
-        }
-        else if(data.IsValueType && !type.IsEnum){ // for structs
-            ContentBytes = MemoryMarshal.AsBytes(MemoryMarshal.CreateReadOnlySpan(ref data, 1)).ToArray();
-        }
+        // else if(data is int || data is float || data is bool || data is double || data is long){ // for numbers
+        //     ContentBytes = BitConverter.GetBytes(data);
+        // }
+        // else if(data.IsClass){ // for classes/objects
+        //     ContentBytes = JsonSerializer.SerializeToUtf8Bytes(data);
+        // }
+        // else if(data.IsValueType && !type.IsEnum){ // for structs
+        //     ContentBytes = MemoryMarshal.AsBytes(MemoryMarshal.CreateReadOnlySpan(ref data, 1)).ToArray();
+        // }
         else{
             // in case an unsupported data type is passed
             Console.WriteLine("data type not supported");
@@ -169,33 +172,34 @@ public class NetClient{
         }
         // data is now an array of bytes
 
-        MessageData M = new MessageData(
-            Message = ContentBytes;
-            type = type;
+        MessageData M = new MessageData();
+        M.Message = ContentBytes;
+        M.type = type;
 
-            FullSend = true;
-            LastSent = Environment.TickCount64;
-            tries = 0;
+        M.FullSend = true;
+        M.LastSent = Environment.TickCount64;
+        M.tries = 0;
 
-            MessageID = AssignNewMessID();
-            SenderID = PID;
-            recieverID = recipient;
-        );
+        M.MessageID = AssignNewMessID();
+        M.SenderID = PID;
+        M.recieverID = recipient;
 
-        MessageList.Add();
+
+        MessageList.Add(M);
     }
 
     byte AssignNewMessID(){
         byte ID = 1;
         for(int i = 0; i < MessageList.Count; i++){
             if(MessageList[i].MessageID == ID){
-                ID = MessageList[i].MessageID + 1;
+                ID = MessageList[i].MessageID;
+                ID ++;
             }
         }
         // goes through all sent messages, ensures no 2 IDs are the same
 
         // additional check so byte doesnt overflow would be good
-        return byte;
+        return ID;
     }
 
     void DisableConnReset(){
@@ -208,14 +212,7 @@ public class NetClient{
     }
 
     async Task KeepAliveLoop(CancellationToken ct){
-        try{
-            while (!ct.IsCancellationRequested){
-                await Task.Delay(TimeSpan.FromSeconds(15), ct);
-                await Send(KeepAlive);
-                // sends a packet every 15 seconds to keep us alive
-            }
-        }
-        catch (OperationCanceledException) { }
+
     }
 
     // Functions : 

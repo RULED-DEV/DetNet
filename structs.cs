@@ -8,16 +8,16 @@ public struct MessageData{
     // this is used to record an outgoing message
 
     // message info : 
-    byte[] Message; // message to be sent
-    byte type; // what type of message this is
+    public byte[] Message; // message to be sent
+    public byte type; // what type of message this is
 
     // sending information : 
-    bool FullSend; // determines if message will resend periodically or only when recieving a message
-    long LastSent; // last time the message was sent
-    int tries; // how many times we try to send the message
+    public bool FullSend; // determines if message will resend periodically or only when recieving a message
+    public long LastSent; // last time the message was sent
+    public int tries; // how many times we try to send the message
 
     // IDs : 
-    byte MessageID; // copy of the messages ID
-    byte SenderID; // ID of the sender
-    byte recieverID; // ID of client who will recieve message
+    public byte MessageID; // copy of the messages ID
+    public byte SenderID; // ID of the sender
+    public byte recieverID; // ID of client who will recieve message
 }

@@ -46,9 +46,17 @@ public class NetLobby{
     readonly UdpClient udp;
     readonly IPEndPoint IP;
 
-    public NetLobby(UdpClient upd, IPEndPoint IP){
+    public NetClient HostClient; // so the host can retrieve their client
+
+    public NetLobby(UdpClient upd){
         // initialises Lobby values
         this.udp = udp;
-        this.IP = IP;
+        //this.IP = host.IP;
+
+        // open port for lobby
+        // open port for client
+        // create local codes for both lobby and client and pass them
+
+        // connect client to lobby
     }
 }
