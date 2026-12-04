@@ -43,19 +43,31 @@ public class NetLobby{
     List<MessageData> MessageList = new List<MessageData>(); // list of all outgoing messages
     List<MessageData> Recieved = new List<MessageData>(); // any commands the Lobby has to act upon (such as Disconnects or changing host)
 
-    readonly UdpClient udp;
-    readonly IPEndPoint IP;
+    readonly UdpClient udp; // points to self, used for routing packets
 
     public NetClient HostClient; // so the host can retrieve their client
 
-    public NetLobby(UdpClient upd){
+    public NetLobby(string LobbCode){
         // initialises Lobby values
-        this.udp = udp;
-        //this.IP = host.IP;
+        this.udp = new UdpClient(IPEncoder.DecodeAddr(LobbCode));
+        LobbyCode = LobbCode;
+        
+        // the port the lobby is hosted on
+        int port = IPEncoder.DecodeAddr(LobbCode).Port;
+        
+        // IP address to be passed to host for the lobby. as its hosted on the same machine we use 127.0.0.1
+        string PassLobbIPCode = IPEncoder.EncodeAddr(new IPEndPoint(IPAddress.Parse("127.0.0.1"), port));
+        
+        // IP address to be passed to host for their client. opens new address for host
+        IPEndPoint IP = new IPEndPoint(IPAddress.Parse("127.0.0.1"),0);
+        string PassHostIPCode = IPEncoder.EncodeAddr(IP);
 
-        // open port for lobby
-        // open port for client
-        // create local codes for both lobby and client and pass them
+        HostClient = new NetClient(PassLobbIPCode,PassHostIPCode);
+
+        ClientInfo host = new ClientInfo();
+        //host.ID = ; // assign ID
+        host.code = PassHostIPCode; // code pointing to host
+        host.Addr = IP; // used to navigate to host
 
         // connect client to lobby
     }
