@@ -81,38 +81,43 @@ public class NetClient{
         await SendManager();
         // sends messages in MessageList
 
-        if(PlayerIDs.Count > 0){
-            // we are connected to a lobby
-
-        }
     }
 
     public async Task ReceiveLoop(CancellationToken ct){
-        // while (!ct.IsCancellationRequested){
-        //     // while not cancelled
-        //     UdpReceiveResult r;
-        //     try
-        //     {
-        //         r = await udp.ReceiveAsync(ct);
-        //     }
-        //     catch (OperationCanceledException) { return; }
-        //     catch (ObjectDisposedException) { return; }
-        //     catch (SocketException) { continue; }
-        //     // try to recieve any inbound UDP data
+        while (!ct.IsCancellationRequested){
+            // while not cancelled
+            UdpReceiveResult r;
+            try
+            {
+                r = await udp.ReceiveAsync(ct);
+            }
+            catch (OperationCanceledException) { return; }
+            catch (ObjectDisposedException) { return; }
+            catch (SocketException) { continue; }
+            // try to recieve any inbound UDP data
 
-        //     // security checks for data go here
+            // security checks for data go here
 
-        //     MessageData M = MemoryMarshal.Read<MessageData>(r.buffer);
-        //     Recieved.Add(M);
-        //     // adds inbound message data to Recieved to be acted upon later
-        // }
+            byte[] buffer = r.Buffer;
+
+            MessageData M = new MessageData();
+            M.type = buffer[0];
+            M.MessageID = buffer[1];
+            M.SenderID = buffer[2];
+            M.recieverID = buffer[3];
+            M.Message = buffer[4..];
+            // inbound packet is deconstructed into original data
+
+            Recieved.Add(M);
+            // adds inbound message data to Recieved to be acted upon later
+        }
 
         // additional work needed
     }
 
     void RecieveManager(){
-        foreach(MessageData D in Recieved){
-            // acts on recieved data
+        for(int i = 0; i < Recieved.Count; i++){
+            MessageData D = Recieved[i];
         }
     }
 

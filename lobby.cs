@@ -120,8 +120,53 @@ public class NetLobby{
         DisableConnReset();
         // prevents windows error
 
+        using var cts = new CancellationTokenSource();
+        await ReceiveLoop(cts.Token);
+        // recieves inbound data
+
+        RecieveManager();
+        // acts on recieved messages
+
         await SendManager();
         // sends messages in MessageList
+    }
+
+    void RecieveManager(){
+        for(int i = 0; i < Recieved.Count; i++){
+            MessageData D = Recieved[i];
+        }
+    }
+
+    public async Task ReceiveLoop(CancellationToken ct){
+        while (!ct.IsCancellationRequested){
+            // while not cancelled
+            UdpReceiveResult r;
+            try
+            {
+                r = await udp.ReceiveAsync(ct);
+            }
+            catch (OperationCanceledException) { return; }
+            catch (ObjectDisposedException) { return; }
+            catch (SocketException) { continue; }
+            // try to recieve any inbound UDP data
+
+            // security checks for data go here
+
+            byte[] buffer = r.Buffer;
+
+            MessageData M = new MessageData();
+            M.type = buffer[0];
+            M.MessageID = buffer[1];
+            M.SenderID = buffer[2];
+            M.recieverID = buffer[3];
+            M.Message = buffer[4..];
+            // inbound packet is deconstructed into original data
+
+            Recieved.Add(M);
+            // adds inbound message data to Recieved to be acted upon later
+        }
+
+        // additional work needed
     }
 
     public async Task SendManager(){
