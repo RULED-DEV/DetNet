@@ -48,7 +48,7 @@ public class NetClient{
     readonly public IPEndPoint IP; // points to lobby
 
     public double ResendTime = 0.02;
-    public int MaxSends = 1500; // max tries for sending data (tries to send about for about 30 seconds);
+    public int MaxSends = 1500; // max tries for sending data (tries to send about for about 30 seconds)
 
     public NetClient(string LobbCode, string UsrCode){
         // initialises Client variables

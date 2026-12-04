@@ -49,6 +49,9 @@ public class NetLobby{
 
     public NetClient HostClient; // so the host can retrieve their client
 
+    public double ResendTime = 0.02;
+    public int MaxSends = 1500; // max tries for sending data (tries to send about for about 30 seconds);
+
     public NetLobby(string LobbCode){
         // initialises Lobby values
         this.udp = new UdpClient(IPEncoder.DecodeAddr(LobbCode));
@@ -109,6 +112,51 @@ public class NetLobby{
         // send client ID and list of IDs
         string message = client.ID.ToString() + cont;
         SendData(message,LobbResponse,LobbyID);
+    }
+
+    public async Task LobbyHandler(){
+        // main loop, handles sending messages from MessageList and recieving messages from Lobby
+
+        DisableConnReset();
+        // prevents windows error
+
+        await SendManager();
+        // sends messages in MessageList
+    }
+
+    public async Task SendManager(){
+        // handles sending messages from the MessageList
+        for(int i = 0; i < MessageList.Count; i++){
+            // goes through each message
+            MessageData M = MessageList[i];
+            
+            // any security nonsense goes here
+            if(M.FullSend || M.tries == 0){ // only fullsend packets resend, if tries is 0 we havent sent yet
+                if(Environment.TickCount64 - M.LastSent >= ResendTime || M.tries == 0){ // after packet has waited we send
+
+                    // type, ID, sender, reciever, content
+                    byte[] packet = [M.type,M.MessageID,M.SenderID,M.recieverID, .. M.Message];
+                    // builds packet
+                    
+                    ClientInfo C = PIDs.Find(p => p.ID == M.recieverID);
+                    // pulls client info of the reciever
+                    
+                    try{
+                        await udp.SendAsync(packet, packet.Length, C.Addr);
+                        // sends data to Lobby
+                    }
+                    catch (SocketException) { }
+                    catch (ObjectDisposedException) { }
+                    
+                    M.LastSent = Environment.TickCount64;
+                    M.tries ++;
+                    // updates Message
+                }
+            }
+            if(M.tries > MaxSends){
+                // connection issue, need to try and reconnect
+            }
+        }
     }
 
     public void SendData(string data, byte type, byte recipient){ 
@@ -177,5 +225,14 @@ public class NetLobby{
 
         // additional check so byte doesnt overflow would be good
         return ID;
+    }
+
+    void DisableConnReset(){
+        if (!OperatingSystem.IsWindows()) return;
+        try{
+            const int SIO_UDP_CONNRESET = -1744830452; // 0x9800000C
+            udp.Client.IOControl((IOControlCode)SIO_UDP_CONNRESET, new byte[] { 0 }, null);
+        }
+        catch { }
     }
 }
