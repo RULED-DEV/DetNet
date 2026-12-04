@@ -35,6 +35,8 @@ public class NetLobby{
     const byte Blank = 1; // no function, used for keepalives and initial connection
     const byte Ack = 2; // acknowledge prior message, packets sent with this type need to include the message ID they acknowledge
     const byte Disconnect = 3; // Client wishes to leave the Lobby
+    const byte Connect = 4; // client wants to connect to server
+    const byte LobbResponse = 5; // used for when the lobby needs to return player data
 
     // supplied message codes
     List<byte> MessageCodes = new List<byte>(); // lists all other valid message codes
@@ -64,11 +66,97 @@ public class NetLobby{
 
         HostClient = new NetClient(PassLobbIPCode,PassHostIPCode);
 
-        ClientInfo host = new ClientInfo();
-        //host.ID = ; // assign ID
-        host.code = PassHostIPCode; // code pointing to host
-        host.Addr = IP; // used to navigate to host
+        StartListening(PassHostIPCode);
+        // prepares slot for host, starts listening
 
-        // connect client to lobby
+        host.SendData(PassHostIPCode,Connect,LobbyID);
+        // host sends a connect request
+    }
+
+    void StartListening(string code){
+        // used to prepare for an inbound client, gives them a prospective ID and starts listening for them
+        ClientInfo host = new ClientInfo();
+        host.ID = NewClientID(); // assign ID
+        host.code = code; // code pointing to host
+        host.Addr = IPEncoder.DecodeAddr(code); // used to navigate to host
+
+        // adds host to PIDs
+        PIDs.Add(host);
+
+        SendData(LobbyCode,Connect,host.ID);
+        // lobby sends a connect request
+    }
+
+    void JoinClient(string code){
+        // used when recieving a connect request
+        
+    }
+
+    public void SendData(string data, byte type, byte recipient){ 
+        // purpose : adds a new Message to the MessageList with data/recipients/type
+        
+        // detect var data type
+        byte[] ContentBytes;
+        if(data is string || data is char){ // for text
+            ContentBytes = Encoding.UTF8.GetBytes(data);
+        }
+        // else if(data is int || data is float || data is bool || data is double || data is long){ // for numbers
+        //     ContentBytes = BitConverter.GetBytes(data);
+        // }
+        // else if(data.IsClass){ // for classes/objects
+        //     ContentBytes = JsonSerializer.SerializeToUtf8Bytes(data);
+        // }
+        // else if(data.IsValueType && !type.IsEnum){ // for structs
+        //     ContentBytes = MemoryMarshal.AsBytes(MemoryMarshal.CreateReadOnlySpan(ref data, 1)).ToArray();
+        // }
+        else{
+            // in case an unsupported data type is passed
+            Console.WriteLine("data type not supported");
+            return;
+        }
+        // data is now an array of bytes
+
+        MessageData M = new MessageData();
+        M.Message = ContentBytes;
+        M.type = type;
+
+        M.FullSend = true;
+        M.LastSent = Environment.TickCount64;
+        M.tries = 0;
+
+        M.MessageID = AssignNewMessID();
+        M.SenderID = PID;
+        M.recieverID = recipient;
+
+
+        MessageList.Add(M);
+    }
+
+    byte AssignNewMessID(){
+        byte ID = 1;
+        for(int i = 0; i < MessageList.Count; i++){
+            if(MessageList[i].MessageID == ID){
+                ID = MessageList[i].MessageID;
+                ID ++;
+            }
+        }
+        // goes through all sent messages, ensures no 2 IDs are the same
+
+        // additional check so byte doesnt overflow would be good
+        return ID;
+    }
+
+    byte NewClientID(){
+        byte ID = 2; // IDs start at 2 going up
+        for(int i = 0; i < PIDs.Count; i++){
+            if(PIDs[i].ID == ID){
+                ID = PIDs[i].ID;
+                ID ++;
+            }
+        }
+        // goes through all users and ensure no 2 IDs are the same
+
+        // additional check so byte doesnt overflow would be good
+        return ID;
     }
 }
