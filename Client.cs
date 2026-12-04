@@ -44,20 +44,20 @@ public class NetClient{
     string? LobbyCode = null; // Lobby code, used to send data to the Lobby
     List<byte> PlayerIDs = new List<byte>(); // list of other Client IDs, used to dictate who recieves messages
 
-    readonly UdpClient udp;
-    readonly public IPEndPoint IP;
+    readonly UdpClient udp; // has our IP address, used to route packets
+    readonly public IPEndPoint IP; // points to lobby
 
     public double ResendTime = 0.02;
     public int MaxSends = 1500; // max tries for sending data (tries to send about for about 30 seconds);
 
-    public NetClient(UdpClient udp, string LobbCode, string UsrCode){
+    public NetClient(string LobbCode, string UsrCode){
         // initialises Client variables
         LobbyCode = LobbCode;
         IPEndPoint? userIP = IPEncoder.DecodeAddr(UsrCode);
         ClientCode = UsrCode;
         // gets users IP and encodes it
         
-        this.udp = udp;
+        this.udp = new UdpClient(userIP); // makes new client based off UsrCode
         this.IP = IPEncoder.DecodeAddr(LobbCode);
         // LobbyCode is used to get an endpoint which leads to the lobby
         
