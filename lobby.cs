@@ -69,7 +69,7 @@ public class NetLobby{
         StartListening(PassHostIPCode);
         // prepares slot for host, starts listening
 
-        host.SendData(PassHostIPCode,Connect,LobbyID);
+        HostClient.SendData(PassHostIPCode,Connect,LobbyID);
         // host sends a connect request
     }
 
@@ -91,7 +91,7 @@ public class NetLobby{
 
     void JoinClient(string code){
         // used when recieving a connect request
-        ClientInfo client = null;
+        ClientInfo client = new ClientInfo();
         string cont = "";
         foreach(ClientInfo C in PIDs){
             if(C.code == code){
@@ -101,8 +101,13 @@ public class NetLobby{
         }
         // grabs the client info for the connected user
 
+        if(client.code == ""){
+            Console.WriteLine("user code not found.");
+            return;
+        }
+
         // send client ID and list of IDs
-        string message = Encoding.UTF8.GetString(client.ID) + cont;
+        string message = client.ID.ToString() + cont;
         SendData(message,LobbResponse,LobbyID);
     }
 
@@ -139,7 +144,7 @@ public class NetLobby{
         M.tries = 0;
 
         M.MessageID = AssignNewMessID();
-        M.SenderID = PID;
+        M.SenderID = LobbyID;
         M.recieverID = recipient;
 
 
