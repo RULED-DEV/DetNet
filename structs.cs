@@ -1,7 +1,11 @@
+using System.Net;
+using System.Net.Sockets;
+
 public struct ClientInfo{
     // holds each clients networking info
-    byte ID; // clients ID
-    string code; // clients code
+    public byte ID; // clients ID
+    public string code; // clients code
+    public IPEndPoint Addr;
 }
 
 public struct MessageData{
