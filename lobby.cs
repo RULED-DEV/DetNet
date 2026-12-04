@@ -83,13 +83,27 @@ public class NetLobby{
         // adds host to PIDs
         PIDs.Add(host);
 
+        // function needed to assign user as host
+
         SendData(LobbyCode,Connect,host.ID);
         // lobby sends a connect request
     }
 
     void JoinClient(string code){
         // used when recieving a connect request
-        
+        ClientInfo client = null;
+        string cont = "";
+        foreach(ClientInfo C in PIDs){
+            if(C.code == code){
+                client = C;
+            }
+            cont += $"|{C.ID}";
+        }
+        // grabs the client info for the connected user
+
+        // send client ID and list of IDs
+        string message = Encoding.UTF8.GetString(client.ID) + cont;
+        SendData(message,LobbResponse,LobbyID);
     }
 
     public void SendData(string data, byte type, byte recipient){ 
