@@ -100,7 +100,7 @@ public class NetLobby{
             if(C.code == code){
                 client = C;
             }
-            cont += $"|{C.ID}";
+            cont += $"|{Convert.ToInt32(C.ID)}";
         }
         // grabs the client info for the connected user
 
@@ -110,7 +110,7 @@ public class NetLobby{
         }
 
         // send client ID and list of IDs
-        string message = client.ID.ToString() + cont;
+        string message = Convert.ToInt32(client.ID.ToString()) + cont;
         SendData(message,LobbResponse,LobbyID);
     }
 
@@ -134,7 +134,14 @@ public class NetLobby{
     void RecieveManager(){
         for(int i = 0; i < Recieved.Count; i++){
             MessageData M = Recieved[i];
-
+            if(M.type == Ack){
+                MessageData D = MessageList.Find(p => p.MessageID == M.Message[0]);
+                MessageList.Remove(D); // removes Message after it has been acknowledged
+            }
+            if(M.type == Connect){
+                string code = Encoding.UTF8.GetString(M.Message);
+                JoinClient(code); // client wants to join, opens Join process
+            }
         }
     }
 
