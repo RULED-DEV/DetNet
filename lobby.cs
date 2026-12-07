@@ -133,7 +133,8 @@ public class NetLobby{
 
     void RecieveManager(){
         for(int i = 0; i < Recieved.Count; i++){
-            MessageData D = Recieved[i];
+            MessageData M = Recieved[i];
+
         }
     }
 
@@ -162,11 +163,14 @@ public class NetLobby{
             M.Message = buffer[4..];
             // inbound packet is deconstructed into original data
 
+            
             Recieved.Add(M);
             // adds inbound message data to Recieved to be acted upon later
+            if(M.type != Ack){
+                // sends acknowledgement packet
+                await ResponsePacket(M.MessageID);
+            }
         }
-
-        // additional work needed
     }
 
     public async Task SendManager(){
@@ -242,6 +246,31 @@ public class NetLobby{
 
 
         MessageList.Add(M);
+    }
+
+    async Task ResponsePacket(byte content){
+        // creates a response packet and sends it
+        MessageData M = new MessageData();
+        M.type = Ack;
+        M.Message = new byte[M.MessageID];
+        M.MessageID = AssignNewMessID();
+        M.recieverID = M.SenderID;
+        M.SenderID = LobbyID;
+        M.FullSend = false;
+
+        // we also send the packet from here as response packets should only send in response to recieving the data
+        byte[] packet = [M.type,M.MessageID,M.SenderID,M.recieverID, .. M.Message];
+        // builds packet
+            
+        ClientInfo C = PIDs.Find(p => p.ID == M.recieverID);
+        // pulls client info of the reciever
+                    
+        try{
+            await udp.SendAsync(packet, packet.Length, C.Addr);
+            // sends data to Lobby
+        }
+        catch (SocketException) { }
+        catch (ObjectDisposedException) { }
     }
 
     byte AssignNewMessID(){
