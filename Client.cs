@@ -65,6 +65,12 @@ public class NetClient{
         SendData(ClientCode, Connect, (byte)1); // ID 1 is the lobby ID
     }
 
+    public void JoinLobby(string code){
+        LobbyCode = code;
+        SendData(code,Connect,1);
+        // begins process of connecting to the lobby
+    }
+
     public async Task ClientHandler(){
         // main loop, handles sending messages from MessageList and recieving messages from Lobby
 
