@@ -121,6 +121,21 @@ public class NetClient{
     void RecieveManager(){
         for(int i = 0; i < Recieved.Count; i++){
             MessageData M = Recieved[i];
+            if(M.type == Ack){
+                MessageData D = MessageList.Find(p => p.MessageID == M.Message[0]);
+                MessageList.Remove(D); // removes Message after it has been acknowledged
+            }
+            if(M.type == LobbResponse){
+                string[] IDs = Encoding.UTF8.GetString(M.Message).Split("|");
+                PID = BitConverter.GetBytes((ushort)int.Parse(IDs[0]))[0];
+
+                for(int I = 1; I < IDs.Length; I++){
+                    PlayerIDs.Add(BitConverter.GetBytes(int.Parse(IDs[I]))[0]);
+                }
+                // LobbResponse always contains PID data
+            }
+
+            // change for switch case
         }
     }
 
