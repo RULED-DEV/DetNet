@@ -72,8 +72,8 @@ public class NetLobby{
         StartListening(PassHostIPCode);
         // prepares slot for host, starts listening
 
-        HostClient.SendData(PassHostIPCode,Connect,LobbyID);
-        // host sends a connect request
+        HostClient.JoinLobby(LobbyCode);
+        // host begins to connect to lobby
     }
 
     void StartListening(string code){
