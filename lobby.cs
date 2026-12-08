@@ -52,31 +52,36 @@ public class NetLobby{
     public double ResendTime = 0.02;
     public int MaxSends = 1500; // max tries for sending data (tries to send about for about 30 seconds);
 
+    readonly CancellationTokenSource cts = new();
+
     public NetLobby(string LobbCode){
         // initialises Lobby values
-        this.udp = new UdpClient(IPEncoder.DecodeAddr(LobbCode));
+        udp = new UdpClient(IPEncoder.DecodeAddr(LobbCode));
         LobbyCode = LobbCode;
         
         // the port the lobby is hosted on
         int port = IPEncoder.DecodeAddr(LobbCode).Port;
+        // IP address to be passed to host for the lobby. as its hosted on the same machine we use Loopback
+        string PassLobbIPCode = IPEncoder.EncodeAddr(new IPEndPoint(IPAddress.Loopback, port));
         
-        // IP address to be passed to host for the lobby. as its hosted on the same machine we use 127.0.0.1
-        string PassLobbIPCode = IPEncoder.EncodeAddr(new IPEndPoint(IPAddress.Parse("127.0.0.1"), port));
-        
+        var hostSocket = new UdpClient(new IPEndPoint(IPAddress.Any, 0));
+        port = ((IPEndPoint)hostSocket.Client.LocalEndPoint!).Port;
+        // opens new port for lobby
+
         // IP address to be passed to host for their client. opens new address for host
-        IPEndPoint IP = new IPEndPoint(IPAddress.Parse("127.0.0.1"),0);
+        IPEndPoint IP = new IPEndPoint(IPAddress.Loopback, port);
         string PassHostIPCode = IPEncoder.EncodeAddr(IP);
 
-        HostClient = new NetClient(PassLobbIPCode,PassHostIPCode);
+        HostClient = new NetClient(PassHostIPCode);
 
         StartListening(PassHostIPCode);
         // prepares slot for host, starts listening
 
-        HostClient.JoinLobby(LobbyCode);
+        HostClient.JoinLobby(PassLobbIPCode);
         // host begins to connect to lobby
     }
 
-    void StartListening(string code){
+    public void StartListening(string code){
         // used to prepare for an inbound client, gives them a prospective ID and starts listening for them
         ClientInfo host = new ClientInfo();
         host.ID = NewClientID(); // assign ID
@@ -112,31 +117,39 @@ public class NetLobby{
         // send client ID and list of IDs
         string message = Convert.ToInt32(client.ID.ToString()) + cont;
         SendData(message,LobbResponse,LobbyID);
+
+        Console.WriteLine($"client {client.ID} has joined!");
     }
 
     public async Task LobbyHandler(){
         // main loop, handles sending messages from MessageList and recieving messages from Lobby
-
+        
         DisableConnReset();
         // prevents windows error
 
-        using var cts = new CancellationTokenSource();
-        await ReceiveLoop(cts.Token);
+        Task Recieve = ReceiveLoop(cts.Token);
         // recieves inbound data
 
-        RecieveManager();
-        // acts on recieved messages
+        while (!cts.IsCancellationRequested){
+            RecieveManager();
+            // acts on recieved messages
 
-        await SendManager();
-        // sends messages in MessageList
+            await SendManager();
+            // sends messages in MessageList
+
+            try { await Task.Delay(25, cts.Token); }   // pause briefly so the loop doesn't eat the CPU
+            catch (OperationCanceledException) { break; }
+        }
+
+        await Recieve;
     }
 
     void RecieveManager(){
         for(int i = 0; i < Recieved.Count; i++){
             MessageData M = Recieved[i];
-            if(M.type == Ack){
-                MessageData D = MessageList.Find(p => p.MessageID == M.Message[0]);
-                MessageList.Remove(D); // removes Message after it has been acknowledged
+            if(M.type == Ack){ // fix acknowledge, out of range error thrown
+                // MessageData D = MessageList.Find(p => p.MessageID == M.Message[0]);
+                // MessageList.Remove(D); // removes Message after it has been acknowledged
             }
             if(M.type == Connect){
                 string code = Encoding.UTF8.GetString(M.Message);
@@ -187,27 +200,25 @@ public class NetLobby{
             MessageData M = MessageList[i];
             
             // any security nonsense goes here
-            if(M.FullSend || M.tries == 0){ // only fullsend packets resend, if tries is 0 we havent sent yet
-                if(Environment.TickCount64 - M.LastSent >= ResendTime || M.tries == 0){ // after packet has waited we send
+            if(Environment.TickCount64 - M.LastSent >= ResendTime || M.tries == 0){ // after packet has waited we send
 
-                    // type, ID, sender, reciever, content
-                    byte[] packet = [M.type,M.MessageID,M.SenderID,M.recieverID, .. M.Message];
-                    // builds packet
+                // type, ID, sender, reciever, content
+                byte[] packet = [M.type,M.MessageID,M.SenderID,M.recieverID, .. M.Message];
+                // builds packet
                     
-                    ClientInfo C = PIDs.Find(p => p.ID == M.recieverID);
-                    // pulls client info of the reciever
+                ClientInfo C = PIDs.Find(p => p.ID == M.recieverID);
+                // pulls client info of the reciever
                     
-                    try{
-                        await udp.SendAsync(packet, packet.Length, C.Addr);
-                        // sends data to Lobby
-                    }
-                    catch (SocketException) { }
-                    catch (ObjectDisposedException) { }
-                    
-                    M.LastSent = Environment.TickCount64;
-                    M.tries ++;
-                    // updates Message
+                try{
+                    await udp.SendAsync(packet, packet.Length, C.Addr);
+                    // sends data to Lobby
                 }
+                catch (SocketException) { }
+                catch (ObjectDisposedException) { }
+                
+                M.LastSent = Environment.TickCount64;
+                M.tries ++;
+                // updates Message
             }
             if(M.tries > MaxSends){
                 // connection issue, need to try and reconnect
