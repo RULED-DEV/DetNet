@@ -44,49 +44,53 @@ public class NetClient{
     string? LobbyCode = null; // Lobby code, used to send data to the Lobby
     List<byte> PlayerIDs = new List<byte>(); // list of other Client IDs, used to dictate who recieves messages
 
-    readonly UdpClient udp; // has our IP address, used to route packets
-    readonly public IPEndPoint IP; // points to lobby
+    UdpClient udp; // has our IP address, used to route packets
+    public IPEndPoint IP; // points to lobby
 
     public double ResendTime = 0.02;
     public int MaxSends = 1500; // max tries for sending data (tries to send about for about 30 seconds)
 
-    public NetClient(string LobbCode, string UsrCode){
+    readonly CancellationTokenSource cts = new();
+
+    public NetClient(string ClientCode){
         // initialises Client variables
-        LobbyCode = LobbCode;
-        IPEndPoint? userIP = IPEncoder.DecodeAddr(UsrCode);
-        ClientCode = UsrCode;
+        ClientCode = ClientCode;
         // gets users IP and encodes it
         
-        this.udp = new UdpClient(userIP); // makes new client based off UsrCode
-        this.IP = IPEncoder.DecodeAddr(LobbCode);
-        // LobbyCode is used to get an endpoint which leads to the lobby
-        
+        udp = new UdpClient(IPEncoder.DecodeAddr(ClientCode)); // makes new client based off ClientCode
         // connection message to lobby is added to MessageList
         SendData(ClientCode, Connect, (byte)1); // ID 1 is the lobby ID
     }
 
     public void JoinLobby(string code){
         LobbyCode = code;
+        this.IP = IPEncoder.DecodeAddr(code);
+        // LobbyCode is used to get an endpoint which leads to the lobby
         SendData(code,Connect,1);
         // begins process of connecting to the lobby
     }
 
     public async Task ClientHandler(){
         // main loop, handles sending messages from MessageList and recieving messages from Lobby
-
+        
         DisableConnReset();
         // prevents windows error
 
-        using var cts = new CancellationTokenSource();
-        await ReceiveLoop(cts.Token);
+        Task Recieve = ReceiveLoop(cts.Token);
         // recieves inbound data
 
-        RecieveManager();
-        // manages the Recieved List
+        while (!cts.IsCancellationRequested){
+            RecieveManager();
+            // acts on recieved messages
 
-        await SendManager();
-        // sends messages in MessageList
+            await SendManager();
+            // sends messages in MessageList
 
+            try { await Task.Delay(25, cts.Token); }   // pause briefly so the loop doesn't eat the CPU
+            catch (OperationCanceledException) { break; }
+        }
+
+        await Recieve;
     }
 
     public async Task ReceiveLoop(CancellationToken ct){
@@ -152,24 +156,22 @@ public class NetClient{
             MessageData M = MessageList[i];
             
             // any security nonsense goes here
-            if(M.FullSend || M.tries == 0){ // only fullsend packets resend, if tries is 0 we havent sent yet
-                if(Environment.TickCount64 - M.LastSent >= ResendTime || M.tries == 0){ // after packet has waited we send
+            if(Environment.TickCount64 - M.LastSent >= ResendTime || M.tries == 0){ // after packet has waited we send
 
-                    // type, ID, sender, reciever, content
-                    byte[] packet = [M.type,M.MessageID,M.SenderID,M.recieverID, .. M.Message];
-                    // builds packet
+                // type, ID, sender, reciever, content
+                byte[] packet = [M.type,M.MessageID,M.SenderID,M.recieverID, .. M.Message];
+                // builds packet
                     
-                    try{
-                        await udp.SendAsync(packet, packet.Length, IP);
-                        // sends data to Lobby
-                    }
-                    catch (SocketException) { }
-                    catch (ObjectDisposedException) { }
-                    
-                    M.LastSent = Environment.TickCount64;
-                    M.tries ++;
-                    // updates Message
+                try{
+                    await udp.SendAsync(packet, packet.Length, IP);
+                    // sends data to Lobby
                 }
+                catch (SocketException) { }
+                catch (ObjectDisposedException) { }
+                    
+                M.LastSent = Environment.TickCount64;
+                M.tries ++;
+                // updates Message
             }
             if(M.tries > MaxSends){
                 // connection issue, need to try and reconnect
