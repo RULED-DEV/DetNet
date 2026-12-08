@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("DetNet")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+037139c795511bb6436a384436cc86669dd60d4c")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+ff246222b78478c1bc804075040b4cb20569447e")]
 [assembly: System.Reflection.AssemblyProductAttribute("DetNet")]
 [assembly: System.Reflection.AssemblyTitleAttribute("DetNet")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

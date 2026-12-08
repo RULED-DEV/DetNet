@@ -1,52 +1,61 @@
-﻿// Entry point for the UDP chat.
-//
-// Mode 1 (local test): run two copies on one PC, each with its own local port,
-//                      and point each at 127.0.0.1:<the other's port>.
-// Mode 2 (internet):   uses your IPGetter.GetPubIP(udp) to find your public address.
-//                      Swap addresses with the other user, then both press Enter.
-
-using System.Net;
+﻿using System.Net;
 using System.Net.Sockets;
 
-Console.WriteLine("1: local test (two copies on this PC)");
-Console.WriteLine("2: internet (uses STUN)");
-string? mode = Console.ReadLine();
-
-int localPort = 0; // 0 = let the OS pick
-
-if (mode == "1")
-{
-    Console.Write("your local port (e.g. 6001 for one copy, 6002 for the other): ");
-    if (!int.TryParse(Console.ReadLine(), out localPort))
-    {
-        Console.WriteLine("Invalid port.");
+UdpClient udp = new UdpClient(new IPEndPoint(IPAddress.Any,0));
+// creates UDP client with a local port and local address
+Console.WriteLine("1: local");
+Console.WriteLine("2: over network");
+string choice = Console.ReadLine();
+string ClientCode = "";
+if(choice == "2"){
+    IPEndPoint IP = await IPGetter.getPubIP(udp);
+    if(IP == null){
+        Console.WriteLine("failed connection");
         return;
     }
+    ClientCode = IPEncoder.EncodeAddr(IP);
+}
+else{
+    int port = ((IPEndPoint)udp.Client.LocalEndPoint!).Port;
+    ClientCode = IPEncoder.EncodeAddr(new IPEndPoint(IPAddress.Loopback, port));
+    // makes code for local client
 }
 
-// This one socket is used for STUN *and* for the chat, so the router mapping stays valid.
-using var udp = new UdpClient(new IPEndPoint(IPAddress.Any, localPort));
 
-if (mode == "2")
-{
-    IPEndPoint? userIP = await IPGetter.getPubIP(udp);
+Console.WriteLine("1: lobby host");
+Console.WriteLine("2: client");
+choice = Console.ReadLine();
 
-    if (userIP == null)
-    {
-        Console.WriteLine("No STUN server responded.");
+if(choice == "1"){
+    Console.WriteLine($"the Lobby Code is: {ClientCode}");
+
+    Console.Write("Client code:");
+    string LobbyCode = Console.ReadLine();
+    if(LobbyCode.Length != 8 && LobbyCode.Length != 10){
+        Console.WriteLine("invalid code length");
         return;
     }
-    Console.WriteLine($"Your code is: {IPEncoder.EncodeAddr(userIP)}  <- send this to the other user");
+    NetLobby N =  new NetLobby(ClientCode);
+    Console.WriteLine("");
+    NetClient C = N.HostClient;
+    Console.WriteLine("a");
+    N.StartListening(LobbyCode); // in this case LobbyCode is for our Client
+    Console.WriteLine("aa");
+    await N.LobbyHandler();
+    Console.WriteLine("aaa");
+    await C.ClientHandler();
+    Console.WriteLine("aaaa");
 }
+if(choice == "2"){
+    Console.WriteLine($"Your code is: {ClientCode}");
 
-Console.Write("peer code:");
-string peer = Console.ReadLine();
-if(peer.Length != 8 && peer.Length != 10){
-    Console.WriteLine("invalid code length");
-    return;
+    Console.Write("Lobby code:");
+    string LobbyCode = Console.ReadLine();
+    if(LobbyCode.Length != 8 && LobbyCode.Length != 10){
+        Console.WriteLine("invalid code length");
+        return;
+    }
+    NetClient N = new NetClient(ClientCode);
+    N.JoinLobby(LobbyCode);
+    await N.ClientHandler();
 }
-
-Console.Write("password: ");
-string password = Console.ReadLine() ?? "";
-
-await new UdpPeer(udp, IPEncoder.DecodeAddr(peer), password).RunAsync();
