@@ -72,13 +72,10 @@ public class NetLobby{
         IPEndPoint IP = new IPEndPoint(IPAddress.Loopback, port);
         string PassHostIPCode = IPEncoder.EncodeAddr(IP);
 
-        HostClient = new NetClient(PassHostIPCode);
+        HostClient = new NetClient(PassLobbIPCode,PassHostIPCode);
 
         StartListening(PassHostIPCode);
         // prepares slot for host, starts listening
-
-        HostClient.JoinLobby(PassLobbIPCode);
-        // host begins to connect to lobby
     }
 
     public void StartListening(string code){
@@ -109,16 +106,17 @@ public class NetLobby{
         }
         // grabs the client info for the connected user
 
-        if(client.code == ""){
+        if(client == null){
             Console.WriteLine("user code not found.");
             return;
+        }
+        else{
+            Console.WriteLine($"beginning new client connection");
         }
 
         // send client ID and list of IDs
         string message = Convert.ToInt32(client.ID.ToString()) + cont;
-        SendData(message,LobbResponse,LobbyID);
-
-        Console.WriteLine($"client {client.ID} has joined!");
+        SendData(message,LobbResponse,client.ID);
     }
 
     public async Task LobbyHandler(){
@@ -145,15 +143,20 @@ public class NetLobby{
     }
 
     void RecieveManager(){
-        for(int i = 0; i < Recieved.Count; i++){
-            MessageData M = Recieved[i];
+        List<MessageData> rec = new List<MessageData>(Recieved);
+        for(int i = 0; i < rec.Count; i++){
+            MessageData M = rec[i];
             if(M.type == Ack){ // fix acknowledge, out of range error thrown
-                // MessageData D = MessageList.Find(p => p.MessageID == M.Message[0]);
-                // MessageList.Remove(D); // removes Message after it has been acknowledged
+                MessageData m = new MessageData();
+                foreach(MessageData D in MessageList){if(D.MessageID == M.Message[0])m = D;}
+                MessageList.Remove(m); // removes Message after it has been acknowledged
+                Console.WriteLine($"message {M.Message[0]} acknowledged");
+                Recieved.Remove(rec[i]);
             }
             if(M.type == Connect){
                 string code = Encoding.UTF8.GetString(M.Message);
                 JoinClient(code); // client wants to join, opens Join process
+                Recieved.Remove(rec[i]);
             }
         }
     }
@@ -183,12 +186,18 @@ public class NetLobby{
             M.Message = buffer[4..];
             // inbound packet is deconstructed into original data
 
+            Console.WriteLine($"recieved {M.type}");
             
             Recieved.Add(M);
             // adds inbound message data to Recieved to be acted upon later
             if(M.type != Ack){
-                // sends acknowledgement packet
-                await ResponsePacket(M.MessageID);
+                if(M.type == Connect){
+                    ResponsePacket(M.MessageID,M.Message);
+                    // ID of 0 means user hasnt been assigned, search by code instead (only happens for connect whose message is code)
+                }
+                else{
+                    ResponsePacket(M.MessageID,new byte[0]);
+                }
             }
         }
     }
@@ -205,7 +214,7 @@ public class NetLobby{
                 // type, ID, sender, reciever, content
                 byte[] packet = [M.type,M.MessageID,M.SenderID,M.recieverID, .. M.Message];
                 // builds packet
-                    
+
                 ClientInfo C = PIDs.Find(p => p.ID == M.recieverID);
                 // pulls client info of the reciever
                     
@@ -215,7 +224,6 @@ public class NetLobby{
                 }
                 catch (SocketException) { }
                 catch (ObjectDisposedException) { }
-                
                 M.LastSent = Environment.TickCount64;
                 M.tries ++;
                 // updates Message
@@ -266,23 +274,35 @@ public class NetLobby{
         MessageList.Add(M);
     }
 
-    async Task ResponsePacket(byte content){
+    async Task ResponsePacket(byte ID, byte[] code){
         // creates a response packet and sends it
         MessageData M = new MessageData();
         M.type = Ack;
-        M.Message = new byte[M.MessageID];
+        byte[] b = new byte[1];
+        b[0] = ID;
+        M.Message = b;
         M.MessageID = AssignNewMessID();
-        M.recieverID = M.SenderID;
+        M.recieverID = 0;
         M.SenderID = LobbyID;
         M.FullSend = false;
 
         // we also send the packet from here as response packets should only send in response to recieving the data
         byte[] packet = [M.type,M.MessageID,M.SenderID,M.recieverID, .. M.Message];
         // builds packet
-            
-        ClientInfo C = PIDs.Find(p => p.ID == M.recieverID);
+        
+
+        ClientInfo C = null;
+        if(code.Length == 0){
+            C = PIDs.Find(p => p.ID == M.recieverID);
+            // uses ID
+        }
+        else{
+            C = PIDs.Find(p => p.code == Encoding.UTF8.GetString(code)); // FIX
+            // uses code if code is passed
+        }
         // pulls client info of the reciever
-                    
+        
+        
         try{
             await udp.SendAsync(packet, packet.Length, C.Addr);
             // sends data to Lobby
