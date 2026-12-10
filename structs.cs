@@ -1,14 +1,14 @@
 using System.Net;
 using System.Net.Sockets;
 
-public struct ClientInfo{
+public class ClientInfo{
     // holds each clients networking info
     public byte ID; // clients ID
     public string code; // clients code
     public IPEndPoint Addr;
 }
 
-public struct MessageData{
+public class MessageData{
     // this is used to record an outgoing message
 
     // message info : 
