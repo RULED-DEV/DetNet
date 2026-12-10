@@ -36,15 +36,11 @@ if(choice == "1"){
         return;
     }
     NetLobby N =  new NetLobby(ClientCode);
-    Console.WriteLine("");
     NetClient C = N.HostClient;
-    Console.WriteLine("a");
-    N.StartListening(LobbyCode); // in this case LobbyCode is for our Client
-    Console.WriteLine("aa");
-    await N.LobbyHandler();
-    Console.WriteLine("aaa");
-    await C.ClientHandler();
-    Console.WriteLine("aaaa");
+    N.StartListening(LobbyCode);
+    Task lobbyTask  = Task.Run(() => N.LobbyHandler());
+    Task clientTask = Task.Run(() => C.ClientHandler());
+    await Task.WhenAll(lobbyTask, clientTask);
 }
 if(choice == "2"){
     Console.WriteLine($"Your code is: {ClientCode}");
@@ -55,7 +51,6 @@ if(choice == "2"){
         Console.WriteLine("invalid code length");
         return;
     }
-    NetClient N = new NetClient(ClientCode);
-    N.JoinLobby(LobbyCode);
+    NetClient N = new NetClient(LobbyCode,ClientCode);
     await N.ClientHandler();
 }
