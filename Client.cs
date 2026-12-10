@@ -40,8 +40,8 @@ public class NetClient{
 
     // networking info
     public byte PID = 0; // players ID, used to identify the Client
-    public string? ClientCode = null; // Client code, used for networking to the Client (is passed to Lobby)
-    string? LobbyCode = null; // Lobby code, used to send data to the Lobby
+    public string ClientCode = ""; // Client code, used for networking to the Client (is passed to Lobby)
+    string LobbyCode = ""; // Lobby code, used to send data to the Lobby
     List<byte> PlayerIDs = new List<byte>(); // list of other Client IDs, used to dictate who recieves messages
 
     UdpClient udp; // has our IP address, used to route packets
@@ -52,21 +52,19 @@ public class NetClient{
 
     readonly CancellationTokenSource cts = new();
 
-    public NetClient(string ClientCode){
+    public NetClient(string LobbCode,string ClieCode){
         // initialises Client variables
-        ClientCode = ClientCode;
+        ClientCode = ClieCode;
         // gets users IP and encodes it
-        
-        udp = new UdpClient(IPEncoder.DecodeAddr(ClientCode)); // makes new client based off ClientCode
-        // connection message to lobby is added to MessageList
-        SendData(ClientCode, Connect, (byte)1); // ID 1 is the lobby ID
+        udp = new UdpClient(IPEncoder.DecodeAddr(ClieCode)); // makes new client based off ClientCode
+        JoinLobby(LobbCode);
     }
 
     public void JoinLobby(string code){
         LobbyCode = code;
         this.IP = IPEncoder.DecodeAddr(code);
         // LobbyCode is used to get an endpoint which leads to the lobby
-        SendData(code,Connect,1);
+        SendData(ClientCode,Connect,1);
         // begins process of connecting to the lobby
     }
 
@@ -107,7 +105,7 @@ public class NetClient{
             // try to recieve any inbound UDP data
 
             // security checks for data go here
-
+            
             byte[] buffer = r.Buffer;
 
             MessageData M = new MessageData();
@@ -117,10 +115,11 @@ public class NetClient{
             M.recieverID = buffer[3];
             M.Message = buffer[4..];
             // inbound packet is deconstructed into original data
-            
             Recieved.Add(M);
             // adds inbound message data to Recieved to be acted upon later
             
+            Console.WriteLine($"client recieved {M.type}");
+
             if(M.type != Ack){
                 // sends acknowledgement packet
                 await ResponsePacket(M.MessageID);
@@ -129,11 +128,14 @@ public class NetClient{
     }
 
     void RecieveManager(){
-        for(int i = 0; i < Recieved.Count; i++){
-            MessageData M = Recieved[i];
+        List<MessageData> rec = new List<MessageData>(Recieved);
+        for(int i = 0; i < rec.Count; i++){
+            MessageData M = rec[i];
             if(M.type == Ack){
-                MessageData D = MessageList.Find(p => p.MessageID == M.Message[0]);
+                MessageData D = MessageList.Find(p => p.MessageID == M.Message[0]); // the packet content is the acknowledged packet ID
                 MessageList.Remove(D); // removes Message after it has been acknowledged
+                Console.WriteLine($"client message {M.Message[0]} acknowledged");
+                Recieved.Remove(rec[i]);
             }
             if(M.type == LobbResponse){
                 string[] IDs = Encoding.UTF8.GetString(M.Message).Split("|");
@@ -142,7 +144,12 @@ public class NetClient{
                 for(int I = 1; I < IDs.Length; I++){
                     PlayerIDs.Add(BitConverter.GetBytes(int.Parse(IDs[I]))[0]);
                 }
+                Console.WriteLine($"you have joined as user {PID}");
+                foreach(byte P in PlayerIDs){
+                    Console.WriteLine($"this lobby also contains user {P}");
+                }
                 // LobbResponse always contains PID data
+                Recieved.Remove(rec[i]);
             }
 
             // change for switch case
@@ -223,7 +230,9 @@ public class NetClient{
         // creates a response packet and sends it
         MessageData M = new MessageData();
         M.type = Ack;
-        M.Message = new byte[M.MessageID];
+        byte[] b = new byte[1];
+        b[0] = content;
+        M.Message = b;
         M.MessageID = AssignNewMessID();
         M.recieverID = M.SenderID;
         M.SenderID = PID;
@@ -232,7 +241,6 @@ public class NetClient{
         // we also send the packet from here as response packets should only send in response to recieving the data
         byte[] packet = [M.type,M.MessageID,M.SenderID,M.recieverID, .. M.Message];
         // builds packet
-            
         try{
             await udp.SendAsync(packet, packet.Length, IP);
             // sends data to Lobby
