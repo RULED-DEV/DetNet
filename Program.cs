@@ -38,8 +38,8 @@ if(choice == "1"){
     NetLobby N =  new NetLobby(ClientCode);
     NetClient C = N.HostClient;
     N.StartListening(LobbyCode);
-    Task lobbyTask  = Task.Run(() => N.LobbyHandler());
-    Task clientTask = Task.Run(() => C.ClientHandler());
+    Task lobbyTask  = Task.Run(() => N.Handler());
+    Task clientTask = Task.Run(() => C.Handler());
     await Task.WhenAll(lobbyTask, clientTask);
 }
 if(choice == "2"){
@@ -52,5 +52,5 @@ if(choice == "2"){
         return;
     }
     NetClient N = new NetClient(LobbyCode,ClientCode);
-    await N.ClientHandler();
+    await N.Handler();
 }
