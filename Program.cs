@@ -33,7 +33,7 @@ if(choice == "1"){
     string LobbyCode = Console.ReadLine();
     if(LobbyCode.Length != 8 && LobbyCode.Length != 10){
         Console.WriteLine("invalid code length");
-        return;
+        //return;
     }
     NetLobby N =  new NetLobby(ClientCode);
     NetClient C = N.HostClient;
