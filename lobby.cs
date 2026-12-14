@@ -4,8 +4,7 @@ using System.Security.Cryptography;
 using System.Text;
 
 public class NetLobby : NetObject{
-
-    string? LobbyCode = null; // code for the Lobby, used for networking
+    
     byte? HostID = null; // Client ID for the user hosting the Lobby
 
     public NetClient HostClient; // so the host can retrieve their client
@@ -47,8 +46,8 @@ public class NetLobby : NetObject{
 
         // function needed to assign user as host
 
-        SendData(LobbyCode,Connect,host.ID);
-        // lobby sends a connect request
+        SendData(LobbyCode,Blank,host.ID);
+        // lobby doesnt connect to client, this message is only needed to hold open the router so the client can send a packet through
     }
 
     byte NewClientID(){
