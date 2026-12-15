@@ -89,18 +89,25 @@ public abstract class NetObject{
         List<MessageData> rec = new List<MessageData>(Recieved);
         for(int i = 0; i < rec.Count; i++){
             MessageData M = rec[i];
-            if(M.type == Ack){ // fix acknowledge, out of range error thrown
+            if(M.type == Blank){
+                Recieved.Remove(rec[i]);
+                // blank messages do nothing
+            }
+            else if(M.type == Ack){ // fix acknowledge, out of range error thrown
                 MessageData D = MessageList.Find(p => p.MessageID == M.Message[0]); // the packet content is the acknowledged packet ID
                 MessageList.Remove(D); // removes Message after it has been acknowledged
                 Console.WriteLine($"client message {M.Message[0]} acknowledged");
                 Recieved.Remove(rec[i]);
             }
-            if(M.type == Connect){
+            else if(M.type == Disconnect){
+                // to be implemented
+            }
+            else if(M.type == Connect){
                 string code = Encoding.UTF8.GetString(M.Message);
                 JoinClient(code); // client wants to join, opens Join process
                 Recieved.Remove(rec[i]);
             }
-            if(M.type == LobbResponse){
+            else if(M.type == LobbResponse){
                 string[] IDs = Encoding.UTF8.GetString(M.Message).Split("|");
                 ID = BitConverter.GetBytes((ushort)int.Parse(IDs[0]))[0];
 
@@ -111,10 +118,33 @@ public abstract class NetObject{
                     C.Addr = IPEncoder.DecodeAddr(LobbyCode);
                     Clients.Add(C); // for the client each client is just the lobby with the clients ID
                 }
-
+                
                 Console.WriteLine($"you have joined as user {ID}");
                 // LobbResponse always contains ID data
                 Recieved.Remove(rec[i]);
+
+                // DEBUG
+                
+            }
+            else{
+                // non-special messages
+                if(ID == LobbyID){
+                    // the lobby passes these messages along
+                    string S = Encoding.UTF8.GetString(M.Message);
+                    if(M.recieverID == AllSend){
+                        // passes message to all users excluding the lobby
+                        foreach(ClientInfo C in Clients){
+                            if(C.ID != ID){
+                                SendData(S,M.type,C.ID);
+                            }
+                        }
+                    }
+                    else{
+                        // passes it to a specific user
+                        SendData(S,M.type,M.recieverID);
+                    }
+                    Recieved.Remove(rec[i]);
+                }
             }
         }
     }
