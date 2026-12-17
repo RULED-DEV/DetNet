@@ -36,6 +36,16 @@ public class NetLobby : NetObject{
 
     public void StartListening(string code){
         // used to prepare for an inbound client, gives them a prospective ID and starts listening for them
+        try{ // checks if we already have a user with this code
+            ClientInfo C = new ClientInfo();
+            C = Clients.Find(p => p.code == code);
+            if(C.code != null){
+                Console.WriteLine($"user with code {code} already exists");                
+                return;
+            }
+        }
+        catch(NullReferenceException){}
+
         ClientInfo host = new ClientInfo();
         host.ID = NewClientID(); // assign ID
         host.code = code; // code pointing to host
