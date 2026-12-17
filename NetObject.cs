@@ -5,6 +5,10 @@ using System.Text;
 
 // client and lobby both share several similarities, the NetObject helps when changes are made to both classes
 
+// make temp list of recieved IDs to better ensure we dont acknowledge a message twice
+// lobby allows users to leave
+// lobby ownership can transfer correctly
+
 public abstract class NetObject{
 
     // dafault message codes
@@ -121,9 +125,6 @@ public abstract class NetObject{
                 Console.WriteLine($"you have joined as user {ID}");
                 // LobbResponse always contains ID data
                 Recieved.Remove(rec[i]);
-
-                // DEBUG
-                
             }
             else{
                 // non-special messages
@@ -171,6 +172,16 @@ public abstract class NetObject{
             M.recieverID = buffer[3];
             M.Message = buffer[4..];
             // inbound packet is deconstructed into original data
+
+            try{ // checks if we already recieved a message with this ID
+                MessageData D = new MessageData();
+                D = Recieved.Find(p => p.MessageID == M.ID);
+                if(D.MessageID != null && D.SenderID == M.SenderID){
+                    Console.WriteLine($"message with {D.ID} already recieved from user {D.SenderID}");
+                    return;
+                }
+            }
+            catch(NullReferenceException){}
 
             Recieved.Add(M);
             // adds inbound message data to Recieved to be acted upon later
