@@ -23,7 +23,8 @@ public abstract class NetObject{
     
     // list of messages
     public List<MessageData> MessageList = new List<MessageData>(); // list of all outgoing messages
-    public List<MessageData> Recieved = new List<MessageData>(); // any commands the Lobby has to act upon (such as Disconnects or changing host)
+    public List<MessageData> Recieved = new List<MessageData>(); // any commands the Object has to act upon (such as Disconnects or changing host)
+    public List<MessageData> Inbound = new List<MessageData>(); // any recieved messages which are not commands for the client
 
     public long ResendTime = 200;
     public int MaxSends = 150; // max tries for sending data (tries to send about for about 30 seconds);
@@ -133,7 +134,7 @@ public abstract class NetObject{
                     if(M.recieverID == AllSend){
                         // passes message to all users excluding the lobby
                         foreach(ClientInfo C in Clients){
-                            if(C.ID != ID){
+                            if(C.ID != ID && C.ID != M.SenderID){
                                 SendData(M.Message,M.type,C.ID);
                             }
                         }
@@ -142,6 +143,10 @@ public abstract class NetObject{
                         // passes it to a specific user
                         SendData(M.Message,M.type,M.recieverID);
                     }
+                    Recieved.Remove(rec[i]);
+                }
+                else{
+                    Inbound.Add(M);
                     Recieved.Remove(rec[i]);
                 }
             }
@@ -173,15 +178,15 @@ public abstract class NetObject{
             M.Message = buffer[4..];
             // inbound packet is deconstructed into original data
 
-            try{ // checks if we already recieved a message with this ID
-                MessageData D = new MessageData();
-                D = Recieved.Find(p => p.MessageID == M.ID);
-                if(D.MessageID != null && D.SenderID == M.SenderID){
-                    Console.WriteLine($"message with {D.ID} already recieved from user {D.SenderID}");
-                    return;
-                }
-            }
-            catch(NullReferenceException){}
+            // try{ // checks if we already recieved a message with this ID
+            //     MessageData D = new MessageData();
+            //     D = Recieved.Find(p => p.MessageID == M.MessageID);
+            //     if(D.MessageID != null && D.SenderID == M.SenderID){
+            //         Console.WriteLine($"message with {D.MessageID} already recieved from user {D.SenderID}");
+            //         return;
+            //     }
+            // }
+            // catch(NullReferenceException){}
 
             Recieved.Add(M);
             // adds inbound message data to Recieved to be acted upon later
@@ -214,8 +219,11 @@ public abstract class NetObject{
                 // type, ID, sender, reciever, content
                 byte[] packet = [M.type,M.MessageID,M.SenderID,M.recieverID, .. M.Message];
                 // builds packet
-
-                ClientInfo C = Clients.Find(p => p.ID == M.recieverID); // (Diff)
+                
+                ClientInfo C = new ClientInfo();
+                C = Clients.Find(p => p.ID == M.recieverID);
+                if(M.recieverID == AllSend){C = Clients.Find(p => p.ID == LobbyID);}
+                
                 // pulls client info of the reciever
                     
                 try{
