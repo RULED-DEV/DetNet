@@ -40,7 +40,8 @@ if(choice == "1"){
     N.StartListening(LobbyCode);
     Task lobbyTask  = Task.Run(() => N.Handler());
     Task clientTask = Task.Run(() => C.Handler());
-    await Task.WhenAll(lobbyTask, clientTask);
+    Task MainTask = Task.Run(() => MainLoop(C));
+    await Task.WhenAll(lobbyTask, clientTask, MainTask);
 }
 if(choice == "2"){
     Console.WriteLine($"Your code is: {ClientCode}");
@@ -51,6 +52,17 @@ if(choice == "2"){
         Console.WriteLine("invalid code length");
         return;
     }
-    NetClient N = new NetClient(LobbyCode,ClientCode);
-    await N.Handler();
+    NetClient C = new NetClient(LobbyCode,ClientCode);
+    Task clientTask = Task.Run(() => C.Handler());
+    Task MainTask = Task.Run(() => MainLoop(C));
+    await Task.WhenAll(clientTask, MainTask);
+}
+
+async Task MainLoop(NetClient C){
+    string inp = Console.ReadLine();
+    C.SendData(inp,6,0);
+    foreach(MessageData M in C.Inbound){
+        Console.WriteLine(NetSerializer.FromBytes<string>(M.Message)); 
+    }
+    C.Inbound = new List<MessageData>();
 }
