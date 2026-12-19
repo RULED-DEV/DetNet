@@ -58,11 +58,59 @@ if(choice == "2"){
     await Task.WhenAll(clientTask, MainTask);
 }
 
-async Task MainLoop(NetClient C){
-    string inp = Console.ReadLine();
-    C.SendData(inp,6,0);
-    foreach(MessageData M in C.Inbound){
-        Console.WriteLine(NetSerializer.FromBytes<string>(M.Message)); 
+// async Task MainLoop(NetClient C){
+//     Task INPTask = Task.Run(() => INP(C));
+//     Task OUTTask = OUT(C);
+//     await Task.WhenAll(INPTask, OUTTask);
+// }
+
+// void INP(NetClient C){
+//     string inp = Console.ReadLine();
+//     C.SendData(inp,6,0);
+//     // sends client inputs to all users on the lobby
+// }
+
+// async Task OUT(NetClient C){
+//     while (!C.cts.IsCancellationRequested)
+//     {
+//         while(C.Inbound.Count > 0){
+//             MessageData M = C.Inbound[0];
+//             Console.WriteLine(NetSerializer.FromBytes<string>(M.Message)); 
+//             C.Inbound.Remove(M);
+//         }
+//         // if we have inbound messges, print them and then remove it
+//     }
+// }
+
+async Task MainLoop(NetClient C)
+{
+    Task input  = Task.Run(() => InputLoop(C));   // blocking ReadLine lives on its own thread
+    Task output = OutputLoop(C);                  // async, never blocks
+
+    await Task.WhenAny(input, output);
+}
+
+void InputLoop(NetClient C)
+{
+    string? line;
+    while ((line = Console.ReadLine()) != null)
+    {
+        if (line == "/quit") { C.cts.Cancel(); return; }
+        if (line.Length == 0) continue;
+        C.SendData(line, 6, 0);
     }
-    C.Inbound = new List<MessageData>();
+}
+
+async Task OutputLoop(NetClient C)
+{
+    while (!C.cts.IsCancellationRequested)
+    {
+        while (C.Inbound.Count > 0){
+            MessageData M = C.Inbound[0];
+            Console.WriteLine(NetSerializer.FromBytes<string>(M.Message));
+            C.Inbound.Remove(M);
+        }
+        try { await Task.Delay(50, C.cts.Token); }
+        catch (OperationCanceledException) { break; }
+    }
 }
