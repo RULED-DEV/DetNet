@@ -37,7 +37,7 @@ if(choice == "2"){
 }
 
 ChatRoom Chat = new ChatRoom(C,ClientCode,N);
-Chat.Config("/ip");
+
 await Chat.MainLoop();
 
 public class ChatRoom{
@@ -54,8 +54,17 @@ public class ChatRoom{
         ChatCode = InpCode;
     }
 
-    public async Task MainLoop()
-    {
+    public async Task MainLoop(){
+        Config("/ip"); // prints networking info like ChatCode  
+        if(C.LobbyCode == ""){
+            // we have not joined a lobby (I.E we are a new user)
+            Join();
+        }
+        await TASK();
+    }
+
+    async Task TASK(){
+        // handles all the tasks
         Task input  = Task.Run(() => InputLoop()); // reads user inputs
         Task output = OutputLoop(); // reads inbound messages   
         Task ClientTask = Task.Run(() => C.Handler()); // 
@@ -75,9 +84,7 @@ public class ChatRoom{
         string? line;
         while ((line = Console.ReadLine()) != null)
         {
-            Config(line);
-            if (line == "/quit") { C.cts.Cancel(); return; }
-            if (line.Length == 0) continue;
+            if(Config(line)){continue;}
             C.SendData(line, 6, 0);
         }
     }
@@ -96,7 +103,7 @@ public class ChatRoom{
         }
     }
 
-    public void Config(string inp){
+    public bool Config(string inp){
         // reads commands
         inp = inp.ToLower();
         if(inp.Contains("/ip")){
@@ -105,21 +112,35 @@ public class ChatRoom{
             Console.WriteLine($"your port is {IP.Port}");
             Console.WriteLine($"your code is {ChatCode}");
         }
-        if(inp.Contains("/join")){
-            Console.WriteLine("input the code : ");
-            string code = Console.ReadLine();
-            if(IsLobby){
-                N.StartListening(code);
-            }
-            else{
-                C.JoinLobby(code);
-            }
+        else if(inp.Contains("/join")){
+            Join();
         }
-        if(inp.Contains("leave")){
+        else if(inp.Contains("leave")){
             
+        }
+        else{
+            return false; // if we reach here then its a regular message
         }
         // if(inp.Contains("/")){
             
         // }
+        return true; // if we reach here then a command was inputted
+    }
+
+    void Join(){
+        Console.WriteLine("input the code : ");
+        string code = Console.ReadLine();
+
+        if(code.Length != 10){
+            Console.WriteLine("code of invalid length");
+            return;
+        }
+
+        if(IsLobby){
+            N.StartListening(code);
+        }
+        else{
+            C.JoinLobby(code);
+        }
     }
 }
