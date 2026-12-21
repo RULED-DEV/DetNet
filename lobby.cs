@@ -28,7 +28,8 @@ public class NetLobby : NetObject{
         IPEndPoint IP = new IPEndPoint(IPAddress.Loopback, port);
         string PassHostIPCode = IPEncoder.EncodeAddr(IP);
 
-        HostClient = new NetClient(PassLobbIPCode,PassHostIPCode);
+        HostClient = new NetClient(PassHostIPCode);
+        HostClient.JoinLobby(PassLobbIPCode);
 
         StartListening(PassHostIPCode);
         // prepares slot for host, starts listening
@@ -58,6 +59,8 @@ public class NetLobby : NetObject{
 
         SendData(LobbyCode,Blank,host.ID);
         // lobby doesnt connect to client, this message is only needed to hold open the router so the client can send a packet through
+
+        Console.WriteLine("connecting to new client");
     }
 
     byte NewClientID(){
