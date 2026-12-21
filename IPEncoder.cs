@@ -8,7 +8,7 @@ public static class IPEncoder{
     // Code List is 64 characters long, long codes use first 32, short codes use all the letters
     // all the easy to type characters are at the front
 
-    static bool DEBUG = true;
+    static bool DEBUG = false;
 
     public static string EncodeAddr(IPEndPoint ip, bool isShort = false){
         // isShort set to false by default, if not specified always uses long codes

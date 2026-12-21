@@ -21,10 +21,12 @@ else{
     // makes code for local client
 }
 
-
 Console.WriteLine("1: lobby host");
 Console.WriteLine("2: client");
 choice = Console.ReadLine();
+
+NetLobby? N = null;
+NetClient? C = null;
 
 if(choice == "1"){
     Console.WriteLine($"the Lobby Code is: {ClientCode}");
@@ -35,13 +37,9 @@ if(choice == "1"){
         Console.WriteLine("invalid code length");
         //return;
     }
-    NetLobby N =  new NetLobby(ClientCode);
-    NetClient C = N.HostClient;
+    N =  new NetLobby(ClientCode);
+    C = N.HostClient;
     N.StartListening(LobbyCode);
-    Task lobbyTask  = Task.Run(() => N.Handler());
-    Task clientTask = Task.Run(() => C.Handler());
-    Task MainTask = Task.Run(() => MainLoop(C));
-    await Task.WhenAll(lobbyTask, clientTask, MainTask);
 }
 if(choice == "2"){
     Console.WriteLine($"Your code is: {ClientCode}");
@@ -52,65 +50,85 @@ if(choice == "2"){
         Console.WriteLine("invalid code length");
         return;
     }
-    NetClient C = new NetClient(LobbyCode,ClientCode);
-    Task clientTask = Task.Run(() => C.Handler());
-    Task MainTask = Task.Run(() => MainLoop(C));
-    await Task.WhenAll(clientTask, MainTask);
+    C = new NetClient(LobbyCode,ClientCode);
 }
 
-// async Task MainLoop(NetClient C){
-//     Task INPTask = Task.Run(() => INP(C));
-//     Task OUTTask = OUT(C);
-//     await Task.WhenAll(INPTask, OUTTask);
-// }
+ChatRoom Chat = new ChatRoom(C,ClientCode,N);
+await Chat.MainLoop();
 
-// void INP(NetClient C){
-//     string inp = Console.ReadLine();
-//     C.SendData(inp,6,0);
-//     // sends client inputs to all users on the lobby
-// }
+public class ChatRoom{
 
-// async Task OUT(NetClient C){
-//     while (!C.cts.IsCancellationRequested)
-//     {
-//         while(C.Inbound.Count > 0){
-//             MessageData M = C.Inbound[0];
-//             Console.WriteLine(NetSerializer.FromBytes<string>(M.Message)); 
-//             C.Inbound.Remove(M);
-//         }
-//         // if we have inbound messges, print them and then remove it
-//     }
-// }
-
-async Task MainLoop(NetClient C)
-{
-    Task input  = Task.Run(() => InputLoop(C));   // blocking ReadLine lives on its own thread
-    Task output = OutputLoop(C);                  // async, never blocks
-
-    await Task.WhenAny(input, output);
-}
-
-void InputLoop(NetClient C)
-{
-    string? line;
-    while ((line = Console.ReadLine()) != null)
-    {
-        if (line == "/quit") { C.cts.Cancel(); return; }
-        if (line.Length == 0) continue;
-        C.SendData(line, 6, 0);
+    public ChatRoom(NetClient client, string InpCode, NetLobby lobby = null){
+        C = client;
+        N = lobby;
+        if(N != null){IsLobby = true;}
+        code = InpCode;
     }
-}
 
-async Task OutputLoop(NetClient C)
-{
-    while (!C.cts.IsCancellationRequested)
+    string code;
+    NetLobby? N = null;
+    NetClient? C = null;
+    bool IsLobby = false;
+
+    public async Task MainLoop()
     {
-        while (C.Inbound.Count > 0){
-            MessageData M = C.Inbound[0];
-            Console.WriteLine(NetSerializer.FromBytes<string>(M.Message));
-            C.Inbound.Remove(M);
+        Task input  = Task.Run(() => InputLoop()); // reads user inputs
+        Task output = OutputLoop(); // reads inbound messages   
+        Task ClientTask = Task.Run(() => C.Handler()); // 
+        if(IsLobby){
+            Task lobbyTask = Task.Run(() => N.Handler());
+            await Task.WhenAll(input, output, ClientTask, lobbyTask);
+            // runs lobby and all other tasks
+        } 
+        else{
+            await Task.WhenAll(input, output, ClientTask);
+            // doesnt run lobby but does run other tasks
         }
-        try { await Task.Delay(50, C.cts.Token); }
-        catch (OperationCanceledException) { break; }
+    }
+
+    async Task InputLoop()
+    {
+        string? line;
+        while ((line = Console.ReadLine()) != null)
+        {
+            Config(line);
+            if (line == "/quit") { C.cts.Cancel(); return; }
+            if (line.Length == 0) continue;
+            C.SendData(line, 6, 0);
+        }
+    }
+
+    async Task OutputLoop()
+    {
+        while (!C.cts.IsCancellationRequested)
+        {
+            while (C.Inbound.Count > 0){
+                MessageData M = C.Inbound[0];
+                Console.WriteLine(NetSerializer.FromBytes<string>(M.Message));
+                C.Inbound.Remove(M);
+            }
+            try { await Task.Delay(50, C.cts.Token); }
+            catch (OperationCanceledException) { break; }
+        }
+    }
+
+    void Config(string inp){
+        // reads commands
+        inp = inp.ToLower();
+        if(inp.Contains("/ip")){
+            IPEndPoint IP = IPEncoder.DecodeAddr(code);
+            Console.WriteLine($"your address is {IP.Address}");
+            Console.WriteLine($"your port is {IP.Port}");
+            Console.WriteLine($"your code is {code}");
+        }
+        if(inp.Contains("/join")){
+            
+        }
+        if(inp.Contains("leave")){
+            
+        }
+        // if(inp.Contains("/")){
+            
+        // }
     }
 }
