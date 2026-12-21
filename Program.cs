@@ -29,46 +29,30 @@ NetLobby? N = null;
 NetClient? C = null;
 
 if(choice == "1"){
-    Console.WriteLine($"the Lobby Code is: {ClientCode}");
-
-    Console.Write("Client code:");
-    string LobbyCode = Console.ReadLine();
-    if(LobbyCode.Length != 8 && LobbyCode.Length != 10){
-        Console.WriteLine("invalid code length");
-        //return;
-    }
     N =  new NetLobby(ClientCode);
     C = N.HostClient;
-    N.StartListening(LobbyCode);
 }
 if(choice == "2"){
-    Console.WriteLine($"Your code is: {ClientCode}");
-
-    Console.Write("Lobby code:");
-    string LobbyCode = Console.ReadLine();
-    if(LobbyCode.Length != 8 && LobbyCode.Length != 10){
-        Console.WriteLine("invalid code length");
-        return;
-    }
-    C = new NetClient(LobbyCode,ClientCode);
+    C = new NetClient(ClientCode);
 }
 
 ChatRoom Chat = new ChatRoom(C,ClientCode,N);
+Chat.Config("/ip");
 await Chat.MainLoop();
 
 public class ChatRoom{
+
+    string ChatCode;
+    NetLobby? N = null;
+    NetClient? C = null;
+    bool IsLobby = false;
 
     public ChatRoom(NetClient client, string InpCode, NetLobby lobby = null){
         C = client;
         N = lobby;
         if(N != null){IsLobby = true;}
-        code = InpCode;
+        ChatCode = InpCode;
     }
-
-    string code;
-    NetLobby? N = null;
-    NetClient? C = null;
-    bool IsLobby = false;
 
     public async Task MainLoop()
     {
@@ -112,17 +96,24 @@ public class ChatRoom{
         }
     }
 
-    void Config(string inp){
+    public void Config(string inp){
         // reads commands
         inp = inp.ToLower();
         if(inp.Contains("/ip")){
-            IPEndPoint IP = IPEncoder.DecodeAddr(code);
+            IPEndPoint IP = IPEncoder.DecodeAddr(ChatCode);
             Console.WriteLine($"your address is {IP.Address}");
             Console.WriteLine($"your port is {IP.Port}");
-            Console.WriteLine($"your code is {code}");
+            Console.WriteLine($"your code is {ChatCode}");
         }
         if(inp.Contains("/join")){
-            
+            Console.WriteLine("input the code : ");
+            string code = Console.ReadLine();
+            if(IsLobby){
+                N.StartListening(code);
+            }
+            else{
+                C.JoinLobby(code);
+            }
         }
         if(inp.Contains("leave")){
             
