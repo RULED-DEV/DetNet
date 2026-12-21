@@ -12,22 +12,24 @@ public class NetClient : NetObject{
 
     public IPEndPoint IP; // points to lobby
 
-    public NetClient(string LobbCode,string ClieCode){
+    public NetClient(string Code){
         // initialises Client variables
-        ClientCode = ClieCode;
+        ClientCode = Code;
         // gets users IP and encodes it
-        udp = new UdpClient(IPEncoder.DecodeAddr(ClieCode)); // makes new client based off ClientCode
-        JoinLobby(LobbCode);
+        udp = new UdpClient(IPEncoder.DecodeAddr(Code)); // makes new client based off ClientCode
+    }
+
+    public void JoinLobby(string code){
+        LobbyCode = code;
+        
         ClientInfo C = new ClientInfo();
         C.ID = LobbyID;
         C.code = LobbyCode;
         C.Addr = IPEncoder.DecodeAddr(LobbyCode);
         Clients.Add(C); // adds lobby as a client so we can correctly send data
-    }
-
-    public void JoinLobby(string code){
-        LobbyCode = code;
+        
         SendData(ClientCode,Connect,LobbyID);
         // begins process of connecting to the lobby
+        Console.WriteLine("joining lobby");
     }
 }
