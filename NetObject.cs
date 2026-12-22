@@ -104,7 +104,24 @@ public abstract class NetObject{
                 Recieved.Remove(rec[i]);
             }
             else if(M.type == Disconnect){
-                // to be implemented
+                if(ID == LobbyID){
+                    // lobby functionality
+                    ClientInfo C = Clients.Find(p => p.ID == M.Message[0]);
+                    
+                    // if(C.ID == HostID){ // to be added
+                    //     // move lobby to new host
+                    // }
+                    
+                    Clients.Remove(C);
+                    SendData(M.Message,Disconnect,AllSend); // resends disconnect to all connected users
+                    Recieved.Remove(rec[i]);
+                }
+                else{
+                    // clients remove disconnected user
+                    ClientInfo C = Clients.Find(p => p.ID == M.Message[0]);
+                    Clients.Remove(C);
+                    Recieved.Remove(rec[i]);
+                }
             }
             else if(M.type == Connect){
                 string code = Encoding.UTF8.GetString(M.Message);
@@ -177,16 +194,6 @@ public abstract class NetObject{
             M.recieverID = buffer[3];
             M.Message = buffer[4..];
             // inbound packet is deconstructed into original data
-
-            // try{ // checks if we already recieved a message with this ID
-            //     MessageData D = new MessageData();
-            //     D = Recieved.Find(p => p.MessageID == M.MessageID);
-            //     if(D.MessageID != null && D.SenderID == M.SenderID){
-            //         Console.WriteLine($"message with {D.MessageID} already recieved from user {D.SenderID}");
-            //         return;
-            //     }
-            // }
-            // catch(NullReferenceException){}
 
             Recieved.Add(M);
             // adds inbound message data to Recieved to be acted upon later
