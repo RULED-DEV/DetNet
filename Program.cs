@@ -115,8 +115,8 @@ public class ChatRoom{
         else if(inp.Contains("/join")){
             Join();
         }
-        else if(inp.Contains("leave")){
-            
+        else if(inp.Contains("/leave")){
+            C.LeaveLobby();
         }
         else{
             return false; // if we reach here then its a regular message
