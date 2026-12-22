@@ -10,8 +10,6 @@ public class NetClient : NetObject{
     // networking info
     public string ClientCode = ""; // Client code, used for networking to the Client (is passed to Lobby)
 
-    public IPEndPoint IP; // points to lobby
-
     public NetClient(string Code){
         // initialises Client variables
         ClientCode = Code;
@@ -31,5 +29,11 @@ public class NetClient : NetObject{
         SendData(ClientCode,Connect,LobbyID);
         // begins process of connecting to the lobby
         Console.WriteLine("joining lobby");
+    }
+
+    public void LeaveLobby(){
+        SendData(ID,Disconnect,LobbyID);
+        LobbyCode = "";
+        Clients = new List<ClientInfo>();
     }
 }
