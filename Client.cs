@@ -31,9 +31,11 @@ public class NetClient : NetObject{
         Console.WriteLine("joining lobby");
     }
 
-    public void LeaveLobby(){
+    public void LeaveLobby(){ // issue, removing all the users means we cannot send the disconnect message. 
+        // also should clear MessageList
         SendData(ID,Disconnect,LobbyID);
         LobbyCode = "";
         Clients = new List<ClientInfo>();
+        Console.WriteLine("leaving the lobby");
     }
 }
