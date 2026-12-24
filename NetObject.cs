@@ -5,21 +5,21 @@ using System.Text;
 
 // client and lobby both share several similarities, the NetObject helps when changes are made to both classes
 
-// make temp list of recieved IDs to better ensure we dont acknowledge a message twice
+// make temp list of recieved IDs to better ensure we dont acknowledge a Message twice
 // lobby allows users to leave
 // lobby ownership can transfer correctly
 
 public abstract class NetObject{
 
-    // dafault message codes
+    // dafault Message codes
     public const byte Blank = 0; // no function, used for keepalives and initial connection
-    public const byte Ack = 1; // acknowledge prior message, packets sent with this type need to include the message ID they acknowledge
+    public const byte Ack = 1; // acknowledge prior Message, packets sent with this type need to include the Message ID they acknowledge
     public const byte Disconnect = 2; // Client wishes to leave the Lobby
     public const byte Connect = 3; // client wants to connect to server
     public const byte LobbResponse = 4; // used for when the lobby needs to return player data
 
-    // supplied message codes
-    public List<byte> MessageCodes = new List<byte>(); // lists all other valid message codes
+    // supplied Message codes
+    public List<byte> MessageCodes = new List<byte>(); // lists all other valid Message codes
     
     // list of messages
     public List<MessageData> MessageList = new List<MessageData>(); // list of all outgoing messages
@@ -33,8 +33,8 @@ public abstract class NetObject{
     public UdpClient udp; // points to self, used for routing packets
 
     // ID info
-    public const byte AllSend = 0; // used when a message is to be sent to every Client on the Lobby
-    public const byte LobbyID = 1; // the lobbies ID, used if a message is intended for the Lobby only
+    public const byte AllSend = 0; // used when a Message is to be sent to every Client on the Lobby
+    public const byte LobbyID = 1; // the lobbies ID, used if a Message is intended for the Lobby only
     public byte ID = 0; // objects ID
 
     public string LobbyCode = ""; // Lobby code, used to send data to the Lobby
@@ -98,30 +98,65 @@ public abstract class NetObject{
                 // blank messages do nothing
             }
             else if(M.type == Ack){ // fix acknowledge, out of range error thrown
-                MessageData D = MessageList.Find(p => p.MessageID == M.Message[0]); // the packet content is the acknowledged packet ID
-                MessageList.Remove(D); // removes Message after it has been acknowledged
-                Console.WriteLine($"client message {M.Message[0]} acknowledged");
+                MessageData D = null;
+                try{
+                    D = MessageList.Find(p => p.MessageID == M.Message[0]); 
+                    // the packet content is the acknowledged packet ID
+                }
+                catch(NullReferenceException){}
+                if(D != null){
+                    // we found a message
+                    MessageList.Remove(D); // removes Message after it has been acknowledged
+                    Console.WriteLine($"client Message {M.Message[0]} acknowledged");
+                }
+                // sends a response packet back to Ack the Ack
+                if(M.Message[1] == 0){
+                    // message should be responded to
+                    ClientInfo C = null;
+                    try{
+                        C = Clients.Find(p => p.ID == M.SenderID); 
+                        // the packet content is the acknowledged packet ID
+                    }
+                    catch(NullReferenceException){}
+                    Console.WriteLine(M.SenderID); // when a user joins they have an ID of 0.
+                    // the OG connect message has this ID which means we cannot retroactively find the user <FIX THIS>
+                    if(C != null){
+                        D = ResponsePacket(M.MessageID,C);
+                        D.Message[1] = 1; // denotes packet shouldnt be responded to
+                        SendPacket(D,C); // sends one packet every time it recieves an ACK intended for an ACK
+                    }
+                    else{
+                        Console.WriteLine("user not found");
+                    }
+                }
                 Recieved.Remove(rec[i]);
             }
-            else if(M.type == Disconnect){
+            else if(M.type == Disconnect){ // doesnt run?
+                Console.WriteLine("check -1");
                 if(ID == LobbyID){
                     // lobby functionality
+                    Console.WriteLine("check 0");
                     ClientInfo C = Clients.Find(p => p.ID == M.Message[0]);
-                    
+                    Console.WriteLine("check 1");
                     // if(C.ID == HostID){ // to be added
                     //     // move lobby to new host
                     // }
                     
-                    Clients.Remove(C);
-                    SendData(M.Message,Disconnect,AllSend); // resends disconnect to all connected users
-                    Recieved.Remove(rec[i]);
+                    foreach(ClientInfo I in Clients){
+                        if(I.ID != M.SenderID && I.ID != ID){
+                            SendData(M.Message,Disconnect,I.ID);
+                        }
+                    }
+                    Console.WriteLine("check 2");
+                    Clients.Remove(C); // need to clear MessageList of outbound messages to C
+                    Console.WriteLine($"client {C.ID} is leaving the lobby");
                 }
                 else{
                     // clients remove disconnected user
                     ClientInfo C = Clients.Find(p => p.ID == M.Message[0]);
-                    Clients.Remove(C);
                     Recieved.Remove(rec[i]);
                 }
+                Recieved.Remove(rec[i]);
             }
             else if(M.type == Connect){
                 string code = Encoding.UTF8.GetString(M.Message);
@@ -149,7 +184,7 @@ public abstract class NetObject{
                 if(ID == LobbyID){
                     // the lobby passes these messages along
                     if(M.recieverID == AllSend){
-                        // passes message to all users excluding the lobby
+                        // passes Message to all users excluding the lobby
                         foreach(ClientInfo C in Clients){
                             if(C.ID != ID && C.ID != M.SenderID){
                                 SendData(M.Message,M.type,C.ID);
@@ -196,7 +231,7 @@ public abstract class NetObject{
             // inbound packet is deconstructed into original data
 
             Recieved.Add(M);
-            // adds inbound message data to Recieved to be acted upon later
+            // adds inbound Message data to Recieved to be acted upon later
             if(M.type != Ack){
                 ClientInfo C = new ClientInfo();
                 try{
@@ -209,7 +244,8 @@ public abstract class NetObject{
                 }
                 catch(NullReferenceException){}
                 
-                ResponsePacket(M.MessageID, C);
+                M = ResponsePacket(M.MessageID, C);
+                MessageList.Add(M); // adds response
             }
         }
     }
@@ -217,8 +253,10 @@ public abstract class NetObject{
     public async Task SendManager(){
         // handles sending messages from the MessageList
         for(int i = 0; i < MessageList.Count; i++){
-            // goes through each message
+            // goes through each Message
             MessageData M = MessageList[i];
+
+            
             
             // any security nonsense goes here
             if(Environment.TickCount64 - M.LastSent >= ResendTime || M.tries == 0){ // after packet has waited we send
@@ -232,13 +270,7 @@ public abstract class NetObject{
                 if(M.recieverID == AllSend){C = Clients.Find(p => p.ID == LobbyID);}
                 
                 // pulls client info of the reciever
-                    
-                try{
-                    await udp.SendAsync(packet, packet.Length, C.Addr);
-                    // sends data to Lobby
-                }
-                catch (SocketException) { }
-                catch (ObjectDisposedException) { }
+                await SendPacket(M,C);
 
                 M.LastSent = Environment.TickCount64;
                 M.tries ++;
@@ -272,34 +304,39 @@ public abstract class NetObject{
         MessageList.Add(M);
     }
 
-    public async Task ResponsePacket(byte PackID, ClientInfo C){
+    public async Task SendPacket(MessageData data, ClientInfo reciever){ // sends one instance of a message to a client
+        // type, ID, sender, reciever, content
+        byte[] packet = [data.type,data.MessageID,data.SenderID,data.recieverID, .. data.Message];
+        // builds packet
 
-        if(C.code == null){Console.WriteLine("error, no client info passed."); return;}
+        try{
+            await udp.SendAsync(packet, packet.Length, reciever.Addr);
+            // sends data to reciever
+        }
+        catch (SocketException) { }
+        catch (ObjectDisposedException) { }
+    }
+
+    public MessageData ResponsePacket(byte PackID, ClientInfo C){
+
+        if(C.code == ""){Console.WriteLine("error, no client info passed."); return null;}
         // if C fails to initialise or isnt passed we should quit out
 
         // creates a response packet and sends it
         MessageData M = new MessageData();
         M.type = Ack;
-        byte[] b = new byte[1];
+        byte[] b = new byte[2];
         b[0] = PackID;
+        b[1] = 0; // not partial response
         M.Message = b;
         M.MessageID = AssignNewMessID();
-        M.recieverID = 0;
+        M.recieverID = C.ID;
         M.SenderID = ID;
         M.FullSend = false;
 
-        // we also send the packet from here as response packets should only send in response to recieving the data
-        byte[] packet = [M.type,M.MessageID,M.SenderID,M.recieverID, .. M.Message];
-        // builds packet
-        
-        Console.WriteLine($"{ID} is responding to {C.ID}'s message");
+        Console.WriteLine($"{ID} is responding to {C.ID}'s Message");
 
-        try{
-            await udp.SendAsync(packet, packet.Length, C.Addr);
-            // sends data to Lobby
-        }
-        catch (SocketException) { }
-        catch (ObjectDisposedException) { }
+        return M;
     }
     
     public byte AssignNewMessID(){
