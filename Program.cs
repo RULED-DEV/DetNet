@@ -5,9 +5,9 @@ UdpClient udp = new UdpClient(new IPEndPoint(IPAddress.Any,0));
 // creates UDP client with a local port and local address
 Console.WriteLine("1: local");
 Console.WriteLine("2: over network");
-string choice = Console.ReadLine();
+string choice1 = Console.ReadLine();
 string ClientCode = "";
-if(choice == "2"){
+if(choice1 == "2"){
     IPEndPoint IP = await IPGetter.getPubIP(udp);
     if(IP == null){
         Console.WriteLine("failed connection");
@@ -23,21 +23,21 @@ else{
 
 Console.WriteLine("1: lobby host");
 Console.WriteLine("2: client");
-choice = Console.ReadLine();
+string choice2 = Console.ReadLine();
 
 NetLobby? N = null;
 NetClient? C = null;
 
-if(choice == "1"){
+if(choice2 == "1"){
     N =  new NetLobby(ClientCode);
     C = N.HostClient;
 }
-if(choice == "2"){
+if(choice2 == "2"){
     C = new NetClient(ClientCode);
 }
 
 ChatRoom Chat = new ChatRoom(C,ClientCode,N);
-
+if(choice1 == "1"){Chat.IsLocal = true;}
 await Chat.MainLoop();
 
 public class ChatRoom{
@@ -46,6 +46,7 @@ public class ChatRoom{
     NetLobby? N = null;
     NetClient? C = null;
     bool IsLobby = false;
+    public bool IsLocal = false;
 
     public ChatRoom(NetClient client, string InpCode, NetLobby lobby = null){
         C = client;
@@ -119,7 +120,7 @@ public class ChatRoom{
             C.LeaveLobby();
         }
         else{
-            return false; // if we reach here then its a regular message
+            return false; // if we reach here then its a regular Message
         }
         // if(inp.Contains("/")){
             
@@ -128,9 +129,13 @@ public class ChatRoom{
     }
 
     void Join(){
-        Console.WriteLine("input the code : ");
+        if(IsLocal){Console.WriteLine("input the code : 9rqqlq-");}
+        else{
+            Console.WriteLine("input the code : ");
+        }
+        
         string code = Console.ReadLine();
-
+        if(IsLocal){code = "9rqqlq" + code;}
         if(code.Length != 10){
             Console.WriteLine("code of invalid length");
             return;
