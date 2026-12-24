@@ -118,8 +118,7 @@ public abstract class NetObject{
                         // the packet content is the acknowledged packet ID
                     }
                     catch(NullReferenceException){}
-                    Console.WriteLine(M.SenderID); // when a user joins they have an ID of 0.
-                    // the OG connect message has this ID which means we cannot retroactively find the user <FIX THIS>
+
                     if(C != null){
                         D = ResponsePacket(M.MessageID,C);
                         D.Message[1] = 1; // denotes packet shouldnt be responded to
@@ -173,6 +172,11 @@ public abstract class NetObject{
                     C.code = LobbyCode;
                     C.Addr = IPEncoder.DecodeAddr(LobbyCode);
                     Clients.Add(C); // for the client each client is just the lobby with the clients ID
+                }
+
+                foreach(MessageData D in MessageList){
+                    D.SenderID = ID;
+                    // as we have an updated ID, we need to update all prior outbound messages to be correct
                 }
                 
                 Console.WriteLine($"you have joined as user {ID}");
