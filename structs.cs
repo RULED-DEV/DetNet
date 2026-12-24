@@ -9,19 +9,19 @@ public class ClientInfo{
 }
 
 public class MessageData{
-    // this is used to record an outgoing message
+    // this is used to record an outgoing Message
 
-    // message info : 
-    public byte[] Message; // message to be sent
-    public byte type; // what type of message this is
+    // Message info : 
+    public byte[] Message; // Message to be sent
+    public byte type; // what type of Message this is
 
     // sending information : 
-    public bool FullSend; // determines if message will resend periodically or only when recieving a message
-    public long LastSent; // last time the message was sent
-    public int tries; // how many times we try to send the message
+    public bool FullSend; // determines if Message will resend periodically or only when recieving a Message
+    public long LastSent; // last time the Message was sent
+    public int tries; // how many times we try to send the Message
 
     // IDs : 
     public byte MessageID; // copy of the messages ID
     public byte SenderID; // ID of the sender
-    public byte recieverID; // ID of client who will recieve message
+    public byte recieverID; // ID of client who will recieve Message
 }
