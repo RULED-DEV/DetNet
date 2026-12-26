@@ -122,6 +122,7 @@ public abstract class NetObject{
                     if(C != null){
                         D = ResponsePacket(M.MessageID,C);
                         D.Message[1] = 1; // denotes packet shouldnt be responded to
+                        D.MessageID = AssignNewMessID();
                         SendPacket(D,C); // sends one packet every time it recieves an ACK intended for an ACK
                     }
                     else{
@@ -234,8 +235,29 @@ public abstract class NetObject{
             M.Message = buffer[4..];
             // inbound packet is deconstructed into original data
 
-            Recieved.Add(M);
-            // adds inbound Message data to Recieved to be acted upon later
+            List<MessageData> MDList = MessageList.FindAll(p => p.type == Ack);
+            // pulls all Ack messages
+            MDList = MDList.FindAll(p => p.SenderID == M.SenderID);
+            // trims list down to messages sent by this user
+            MessageData D = null;
+            try{
+                D = MDList.Find(p => p.Message[0] == M.Message[0]);
+                // checks to see if we have an ACK for the recieved message
+                if(D == null){
+                    D = Recieved.Find(p => p.MessageID == M.MessageID);
+                    // checks to see if we have already recieved the message and havent processed it
+                }
+            }
+            catch(NullReferenceException){}
+
+            if(D == null){
+                // no match, truly new message
+                Recieved.Add(M);
+                // adds inbound Message data to Recieved to be acted upon later
+            }
+            else{
+                Console.WriteLine($"duplicate message {M.MessageID} recieved from {M.SenderID}");
+            }
             if(M.type != Ack){
                 ClientInfo C = new ClientInfo();
                 try{
@@ -247,7 +269,7 @@ public abstract class NetObject{
                     }
                 }
                 catch(NullReferenceException){}
-                
+                    
                 M = ResponsePacket(M.MessageID, C);
                 MessageList.Add(M); // adds response
             }
