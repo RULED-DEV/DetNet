@@ -131,13 +131,11 @@ public abstract class NetObject{
                 }
                 Recieved.Remove(rec[i]);
             }
-            else if(M.type == Disconnect){ // doesnt run?
-                Console.WriteLine("check -1");
+            else if(M.type == Disconnect){
                 if(ID == LobbyID){
                     // lobby functionality
-                    Console.WriteLine("check 0");
                     ClientInfo C = Clients.Find(p => p.ID == M.Message[0]);
-                    Console.WriteLine("check 1");
+                    
                     // if(C.ID == HostID){ // to be added
                     //     // move lobby to new host
                     // }
@@ -147,13 +145,15 @@ public abstract class NetObject{
                             SendData(M.Message,Disconnect,I.ID);
                         }
                     }
-                    Console.WriteLine("check 2");
-                    Clients.Remove(C); // need to clear MessageList of outbound messages to C
+                    // Clients.Remove(C); // this needs to be delayed
+                    // issue is that we need to remove the user but keep their networking info.
                     Console.WriteLine($"client {C.ID} is leaving the lobby");
                 }
                 else{
                     // clients remove disconnected user
                     ClientInfo C = Clients.Find(p => p.ID == M.Message[0]);
+                    Console.WriteLine($"disconnection of client {C.ID} confirmed by {ID}");
+                    Clients.Remove(C);
                     Recieved.Remove(rec[i]);
                 }
                 Recieved.Remove(rec[i]);
@@ -222,10 +222,11 @@ public abstract class NetObject{
             catch (ObjectDisposedException) { return; }
             catch (SocketException) { continue; }
             // try to recieve any inbound UDP data
+            byte[] buffer = r.Buffer;
+            
+            if(buffer[0] == Blank) continue; // skips blanks
 
             // security checks for data go here
-
-            byte[] buffer = r.Buffer;
 
             MessageData M = new MessageData();
             M.type = buffer[0];
@@ -250,16 +251,16 @@ public abstract class NetObject{
             }
             catch(NullReferenceException){}
 
-            if(D == null){
-                // no match, truly new message
-                Recieved.Add(M);
-                // adds inbound Message data to Recieved to be acted upon later
+            if(D != null){
+                // matches message, duplicates dont get added
+                Console.WriteLine($"duplicate message {M.MessageID} of type {M.type} recieved from {M.SenderID}");
+                if(M.type == Ack) Recieved.Add(M); // Acks always go through
+                continue;
             }
-            else{
-                Console.WriteLine($"duplicate message {M.MessageID} recieved from {M.SenderID}");
-            }
+            
+            Recieved.Add(M);
             if(M.type != Ack){
-                ClientInfo C = new ClientInfo();
+                ClientInfo? C = null;
                 try{
                     if(M.type != Connect){
                         C = Clients.Find(p => p.ID == M.SenderID);
@@ -345,7 +346,7 @@ public abstract class NetObject{
 
     public MessageData ResponsePacket(byte PackID, ClientInfo C){
 
-        if(C.code == ""){Console.WriteLine("error, no client info passed."); return null;}
+        if(C == null){Console.WriteLine("error, no client info passed."); return null;}
         // if C fails to initialise or isnt passed we should quit out
 
         // creates a response packet and sends it
