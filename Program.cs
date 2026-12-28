@@ -86,7 +86,7 @@ public class ChatRoom{
         while ((line = Console.ReadLine()) != null)
         {
             if(Config(line)){continue;}
-            C.SendData(line, 6, 0);
+            C.MessageList.Add(C.SendData(line, 6, 0));
         }
     }
 
