@@ -5,7 +5,8 @@ public class ClientInfo{
     // holds each clients networking info
     public byte ID; // clients ID
     public string code; // clients code
-    public IPEndPoint Addr;
+    public IPEndPoint Addr; // used to network
+    public byte DisconnectID; // each user tracks their disconnect status
 }
 
 public class MessageData{
