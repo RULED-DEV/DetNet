@@ -18,8 +18,6 @@ public abstract class NetObject{
     public const byte Connect = 3; // client wants to connect to server
     public const byte LobbResponse = 4; // used for when the lobby needs to return player data
 
-    public byte DisconnectID = 0; // holds ID of tracked disconnect message
-
     // list of messages
     public List<MessageData> MessageList = new List<MessageData>(); // list of all outgoing messages
     public List<MessageData> Recieved = new List<MessageData>(); // any commands the Object has to act upon (such as Disconnects or changing host)
@@ -34,7 +32,7 @@ public abstract class NetObject{
     // ID info
     public const byte AllSend = 0; // used when a Message is to be sent to every Client on the Lobby
     public const byte LobbyID = 1; // the lobbies ID, used if a Message is intended for the Lobby only
-    public byte ID = 0; // objects ID
+    public ClientInfo ID = new ClientInfo(); // objects ID
 
     public string LobbyCode = ""; // Lobby code, used to send data to the Lobby
     
@@ -56,6 +54,8 @@ public abstract class NetObject{
 
             await SendManager();
             // sends messages in MessageList
+
+            DisconnectManager();
 
             try { await Task.Delay(25, cts.Token); }   // pause briefly so the loop doesn't eat the CPU
             catch (OperationCanceledException) { break; }
@@ -131,27 +131,23 @@ public abstract class NetObject{
                 Recieved.Remove(rec[i]);
             }
             else if(M.type == Disconnect){
-                if(ID == LobbyID){
-                    // lobby functionality
+                if(ID.ID == LobbyID){
+                    // lobby functionality for disconnects
                     ClientInfo C = Clients.Find(p => p.ID == M.Message[0]);
-                    
-                    // if(C.ID == HostID){ // to be added
-                    //     // move lobby to new host
-                    // }
-                    
-                    foreach(ClientInfo I in Clients){
-                        if(I.ID != M.SenderID && I.ID != ID){
-                            MessageList.Add(SendData(M.Message,Disconnect,I.ID));
-                        }
-                    }
-                    // Clients.Remove(C); // this needs to be delayed
-                    // issue is that we need to remove the user but keep their networking info.
+
+                    MessageData D = MessageList.Find(p => 
+                        p.Message[0] == M.MessageID && 
+                        p.type == Ack &&
+                        p.recieverID == C.ID
+                    );
+                    C.DisconnectID = D.MessageID; // begins tracking the disconnects Ack
+
                     Console.WriteLine($"client {C.ID} is leaving the lobby");
                 }
                 else{
                     // clients remove disconnected user
                     ClientInfo C = Clients.Find(p => p.ID == M.Message[0]);
-                    Console.WriteLine($"disconnection of client {C.ID} confirmed by {ID}");
+                    Console.WriteLine($"disconnection of client {C.ID} confirmed by {ID.ID}");
                     Clients.Remove(C);
                     Recieved.Remove(rec[i]);
                 }
@@ -164,7 +160,7 @@ public abstract class NetObject{
             }
             else if(M.type == LobbResponse){
                 string[] IDs = Encoding.UTF8.GetString(M.Message).Split("|");
-                ID = BitConverter.GetBytes((ushort)int.Parse(IDs[0]))[0];
+                ID.ID = BitConverter.GetBytes((ushort)int.Parse(IDs[0]))[0];
 
                 for(int I = 1; I < IDs.Length; I++){
                     ClientInfo C = new ClientInfo();
@@ -175,22 +171,22 @@ public abstract class NetObject{
                 }
 
                 foreach(MessageData D in MessageList){
-                    D.SenderID = ID;
+                    D.SenderID = ID.ID;
                     // as we have an updated ID, we need to update all prior outbound messages to be correct
                 }
                 
-                Console.WriteLine($"you have joined as user {ID}");
+                Console.WriteLine($"you have joined as user {ID.ID}");
                 // LobbResponse always contains ID data
                 Recieved.Remove(rec[i]);
             }
             else{
                 // non-special messages
-                if(ID == LobbyID){
+                if(ID.ID == LobbyID){
                     // the lobby passes these messages along
                     if(M.recieverID == AllSend){
                         // passes Message to all users excluding the lobby
                         foreach(ClientInfo C in Clients){
-                            if(C.ID != ID && C.ID != M.SenderID){
+                            if(C.ID != ID.ID && C.ID != M.SenderID){
                                 MessageList.Add(SendData(M.Message,M.type,C.ID));
                             }
                         }
@@ -237,7 +233,7 @@ public abstract class NetObject{
 
             List<MessageData> MDList = MessageList.FindAll(p => p.type == Ack);
             // pulls all Ack messages
-            MDList = MDList.FindAll(p => p.SenderID == M.SenderID);
+            MDList = MDList.FindAll(p => p.recieverID == M.SenderID);
             // trims list down to messages sent by this user
             MessageData D = null;
             try{
@@ -252,8 +248,9 @@ public abstract class NetObject{
 
             if(D != null){
                 // matches message, duplicates dont get added
-                Console.WriteLine($"duplicate message {M.MessageID} of type {M.type} recieved from {M.SenderID}");
+                
                 if(M.type == Ack) Recieved.Add(M); // Acks always go through
+                else Console.WriteLine($"duplicate message {M.MessageID} of type {M.type} recieved from {M.SenderID}");
                 continue;
             }
             
@@ -282,8 +279,6 @@ public abstract class NetObject{
             // goes through each Message
             MessageData M = MessageList[i];
 
-            
-            
             // any security nonsense goes here
             if(Environment.TickCount64 - M.LastSent >= ResendTime || M.tries == 0){ // after packet has waited we send
 
@@ -324,7 +319,7 @@ public abstract class NetObject{
         M.tries = 0;
 
         M.MessageID = AssignNewMessID();
-        M.SenderID = ID;
+        M.SenderID = ID.ID;
         M.recieverID = recipient;
 
         return M;
@@ -357,12 +352,69 @@ public abstract class NetObject{
         M.Message = b;
         M.MessageID = AssignNewMessID();
         M.recieverID = C.ID;
-        M.SenderID = ID;
+        M.SenderID = ID.ID;
         M.FullSend = false;
 
-        Console.WriteLine($"{ID} is responding to {C.ID}'s Message");
+        Console.WriteLine($"{ID.ID} is responding to {C.ID}'s Message");
 
         return M;
+    }
+
+    public void DisconnectManager(){
+        for(int i = 0; i < Clients.Count + 1; i++){
+
+            ClientInfo? C = null;
+            if(i == Clients.Count || ID.ID != LobbyID)C = ID; // clients dont need to check everyone
+            else{C = Clients[i];} // lobbies need to check everyone
+            // checks everyone including self
+
+            if(C.DisconnectID != 0){
+                // user is disconnecting
+                Console.WriteLine("a");
+                // find MessageData with the Disconnect's ID
+                MessageData M = null;
+                try{
+                    M = MessageList.Find(p => p.MessageID == C.DisconnectID);
+                }
+                catch(NullReferenceException){}
+
+                if(M == null){
+                    // DisconnectID's tracked message is gone, we can safely disconnect
+                    if(ID.ID == LobbyID){
+                        MessageList.RemoveAll(p => p.recieverID == C.ID);
+                        Inbound.RemoveAll(p => p.SenderID == C.ID);
+                        Recieved.RemoveAll(p => p.SenderID == C.ID);
+                        // remove all outgoing messages to client
+
+                        foreach(ClientInfo L in Clients){
+                            if(L.ID != C.ID && L.ID != ID.ID){
+                                // isnt us or disconnecting user
+                                //MessageList.Add(SendData(C.ID,Disconnect,L.ID));
+                                // we need to make newly joined clients be shared among the already joined clients
+                            }
+                        }
+                        // send disconnect messages to all other clients
+                        Console.WriteLine($"{C.ID} has left the lobby");
+                        // remove client
+                        Clients.Remove(C);
+                    }
+                    else{
+                        Recieved = new List<MessageData>();
+                        Inbound = new List<MessageData>();
+                        MessageList = new List<MessageData>();
+                        Clients = new List<ClientInfo>();
+                        string code = ID.code;
+                        ID = new ClientInfo();
+                        ID.code = code;
+                        Console.WriteLine($"you have left the lobby");
+                        // ID, client and MessageData lists are reset
+                    }
+                    C.DisconnectID = 0;
+                    // resets so it doesnt loop
+                }
+            }
+        }
+        
     }
     
     public byte AssignNewMessID(){
