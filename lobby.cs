@@ -10,7 +10,7 @@ public class NetLobby : NetObject{
     public NetClient HostClient; // so the host can retrieve their client
 
     public NetLobby(string LobbCode){
-        ID = LobbyID;
+        ID.ID = LobbyID;
         // initialises Lobby values
         udp = new UdpClient(IPEncoder.DecodeAddr(LobbCode));
         LobbyCode = LobbCode;
@@ -57,7 +57,7 @@ public class NetLobby : NetObject{
 
         // function needed to assign user as host
 
-        SendData(LobbyCode,Blank,host.ID);
+        MessageList.Add(SendData(LobbyCode,Blank,host.ID));
         // lobby doesnt connect to client, this message is only needed to hold open the router so the client can send a packet through
 
         Console.WriteLine("connecting to new client");
