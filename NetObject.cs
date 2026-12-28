@@ -18,6 +18,8 @@ public abstract class NetObject{
     public const byte Connect = 3; // client wants to connect to server
     public const byte LobbResponse = 4; // used for when the lobby needs to return player data
 
+    public byte DisconnectID = 0; // holds ID of tracked disconnect message
+
     // list of messages
     public List<MessageData> MessageList = new List<MessageData>(); // list of all outgoing messages
     public List<MessageData> Recieved = new List<MessageData>(); // any commands the Object has to act upon (such as Disconnects or changing host)
@@ -83,7 +85,7 @@ public abstract class NetObject{
         }
 
         // send client ID and list of IDs
-        SendData(client.ID.ToString() + cont,LobbResponse,client.ID);
+        MessageList.Add(SendData(client.ID.ToString() + cont,LobbResponse,client.ID));
     }
 
     public virtual void RecieveManager(){
@@ -139,7 +141,7 @@ public abstract class NetObject{
                     
                     foreach(ClientInfo I in Clients){
                         if(I.ID != M.SenderID && I.ID != ID){
-                            SendData(M.Message,Disconnect,I.ID);
+                            MessageList.Add(SendData(M.Message,Disconnect,I.ID));
                         }
                     }
                     // Clients.Remove(C); // this needs to be delayed
@@ -189,13 +191,13 @@ public abstract class NetObject{
                         // passes Message to all users excluding the lobby
                         foreach(ClientInfo C in Clients){
                             if(C.ID != ID && C.ID != M.SenderID){
-                                SendData(M.Message,M.type,C.ID);
+                                MessageList.Add(SendData(M.Message,M.type,C.ID));
                             }
                         }
                     }
                     else{
                         // passes it to a specific user
-                        SendData(M.Message,M.type,M.recieverID);
+                        MessageList.Add(SendData(M.Message,M.type,M.recieverID));
                     }
                     Recieved.Remove(rec[i]);
                 }
@@ -306,7 +308,7 @@ public abstract class NetObject{
         }
     }
 
-    public void SendData<T>(T data, byte type = Blank, byte recipient = AllSend){ 
+    public MessageData SendData<T>(T data, byte type = Blank, byte recipient = AllSend){ 
         // purpose : adds a new Message to the MessageList with data/recipients/type
         
         // detect var data type
@@ -325,7 +327,7 @@ public abstract class NetObject{
         M.SenderID = ID;
         M.recieverID = recipient;
 
-        MessageList.Add(M);
+        return M;
     }
 
     public async Task SendPacket(MessageData data, ClientInfo reciever){ // sends one instance of a message to a client
