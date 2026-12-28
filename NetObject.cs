@@ -18,9 +18,6 @@ public abstract class NetObject{
     public const byte Connect = 3; // client wants to connect to server
     public const byte LobbResponse = 4; // used for when the lobby needs to return player data
 
-    // supplied Message codes
-    public List<byte> MessageCodes = new List<byte>(); // lists all other valid Message codes
-    
     // list of messages
     public List<MessageData> MessageList = new List<MessageData>(); // list of all outgoing messages
     public List<MessageData> Recieved = new List<MessageData>(); // any commands the Object has to act upon (such as Disconnects or changing host)
