@@ -18,6 +18,10 @@ public abstract class NetObject{
     public const byte Connect = 3; // client wants to connect to server
     public const byte LobbResponse = 4; // used for when the lobby needs to return player data
 
+    // LobbResponse codes
+    public const byte SetID = 1; // sets user ID
+    public const byte AddClients = 2; // list of clients to be added
+
     // list of messages
     public List<MessageData> MessageList = new List<MessageData>(); // list of all outgoing messages
     public List<MessageData> Recieved = new List<MessageData>(); // any commands the Object has to act upon (such as Disconnects or changing host)
@@ -66,15 +70,12 @@ public abstract class NetObject{
 
     void JoinClient(string code){
         // used when recieving a connect request
-        ClientInfo client = new ClientInfo();
-        string cont = "";
-        foreach(ClientInfo C in Clients){
-            if(C.code == code){
-                client = C;
-            }
-            cont += $"|{Convert.ToInt32(C.ID)}";
+        ClientInfo client = null;
+
+        try{
+            client = Clients.Find(p => p.code == code);
         }
-        // grabs the client info for the connected user
+        catch(NullReferenceException){}
 
         if(client == null){
             Console.WriteLine("user code not found.");
@@ -83,9 +84,16 @@ public abstract class NetObject{
         else{
             Console.WriteLine($"beginning new client connection");
         }
-
-        // send client ID and list of IDs
-        MessageList.Add(SendData(client.ID.ToString() + cont,LobbResponse,client.ID));
+        byte[] data = [AddClients,..Clients.Select(c => c.ID)];
+        MessageList.Add(SendData(data,LobbResponse,client.ID));
+        // used to add list of clients (addclients was added first, all other IDs come after)
+        data = [SetID,client.ID];
+        MessageList.Add(SendData(data,LobbResponse,client.ID));
+        // used to set joining clients ID
+        
+        data = [AddClients,client.ID];
+        Recieved.Add(SendData(data,LobbResponse,AllSend));
+        // adds joining cline to other clients Clients list
     }
 
     public virtual void RecieveManager(){
@@ -159,24 +167,8 @@ public abstract class NetObject{
                 Recieved.Remove(rec[i]);
             }
             else if(M.type == LobbResponse){
-                string[] IDs = Encoding.UTF8.GetString(M.Message).Split("|");
-                ID.ID = BitConverter.GetBytes((ushort)int.Parse(IDs[0]))[0];
-
-                for(int I = 1; I < IDs.Length; I++){
-                    ClientInfo C = new ClientInfo();
-                    C.ID = BitConverter.GetBytes(int.Parse(IDs[I]))[0]; // extracts ID from IDs
-                    C.code = LobbyCode;
-                    C.Addr = IPEncoder.DecodeAddr(LobbyCode);
-                    Clients.Add(C); // for the client each client is just the lobby with the clients ID
-                }
-
-                foreach(MessageData D in MessageList){
-                    D.SenderID = ID.ID;
-                    // as we have an updated ID, we need to update all prior outbound messages to be correct
-                }
+                LobbResponseCommands(M);
                 
-                Console.WriteLine($"you have joined as user {ID.ID}");
-                // LobbResponse always contains ID data
                 Recieved.Remove(rec[i]);
             }
             else{
@@ -360,6 +352,34 @@ public abstract class NetObject{
         return M;
     }
 
+    public void LobbResponseCommands(MessageData M){
+        // used to handle lobby commands
+        if(M.Message[0] == SetID){
+            // lobby is setting our ID
+            ID.ID = M.Message[1];
+            Console.WriteLine($"you have joined as user {ID.ID}");
+            
+            foreach(MessageData D in MessageList){
+                D.SenderID = ID.ID;
+                // as we have an updated ID, we need to update all prior outbound messages to be correct
+            }
+
+            Clients.RemoveAll(c => c.ID == ID.ID);
+        }
+        else if(M.Message[0] == AddClients){
+            for(int i = 1; i < M.Message.Length; i++){
+                if(M.Message[i] == ID.ID || Clients.Any(p => p.ID == M.Message[i])) continue; 
+                // skips duplicates
+
+                Clients.Add(new ClientInfo{
+                    ID = M.Message[i], // sets ID
+                    code = LobbyCode,
+                    Addr = IPEncoder.DecodeAddr(LobbyCode),
+                }); // for the client each client is just the lobby with the clients ID
+            }
+        }
+    }
+
     public void DisconnectManager(){
         for(int i = 0; i < Clients.Count + 1; i++){
 
@@ -386,13 +406,14 @@ public abstract class NetObject{
                         Recieved.RemoveAll(p => p.SenderID == C.ID);
                         // remove all outgoing messages to client
 
-                        foreach(ClientInfo L in Clients){
-                            if(L.ID != C.ID && L.ID != ID.ID){
-                                // isnt us or disconnecting user
-                                //MessageList.Add(SendData(C.ID,Disconnect,L.ID));
-                                // we need to make newly joined clients be shared among the already joined clients
-                            }
-                        }
+                        // foreach(ClientInfo L in Clients){
+                        //     if(L.ID != C.ID && L.ID != ID.ID){
+                        //         // isnt us or disconnecting user
+                        //         // MessageList.Add(SendData(C.ID,Disconnect,L.ID));
+                        //         // we need to make newly joined clients be shared among the already joined clients
+                        //     }
+                        // } // not needed apparantly, keeping it here just in case it can help down the line
+
                         // send disconnect messages to all other clients
                         Console.WriteLine($"{C.ID} has left the lobby");
                         // remove client
