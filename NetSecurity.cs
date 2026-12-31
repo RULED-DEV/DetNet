@@ -13,6 +13,9 @@ public class NetSec : IDisposable{
     const int TagSize = 16; // a set of not random bytes so we can infer tampering
     public const int Overhead = NumOnce + TagSize;
 
+    // we need a more cohesive packet system where tags/IDs can be any length and the packet persists anyways
+    // especially as now this code adds a bunch of extra bytes
+
     public NetSec(string password, string salt){
         // takes in password and salt and makes encrypter
         byte[] saltBytes = SHA256.HashData(Encoding.UTF8.GetBytes("DetNet|" + salt));
@@ -62,5 +65,5 @@ public class NetSec : IDisposable{
         return result;
     }
 
-    public void Dispose() => aesDecrypt.Dispose(); aesEncrypt.Dispose();
+    public void Dispose(){aesDecrypt.Dispose(); aesEncrypt.Dispose();}
 }
