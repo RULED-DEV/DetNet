@@ -110,8 +110,7 @@ public class NetLobby : NetObject{
             JoinClient(code); // client wants to join, opens Join process
         }
         else{
-            // non-special messages
-            // the lobby passes these messages along
+            // non-special messages get passed along
             if(M.recieverID == AllSend){
                 // passes Message to all users excluding the lobby
                 foreach(ClientInfo C in Clients){
@@ -152,14 +151,6 @@ public class NetLobby : NetObject{
                         Recieved.RemoveAll(p => p.SenderID == C.ID);
                         // remove all outgoing messages to client
 
-                        // foreach(ClientInfo L in Clients){
-                        //     if(L.ID != C.ID && L.ID != ID.ID){
-                        //         // isnt us or disconnecting user
-                        //         // MessageList.Add(SendData(C.ID,Disconnect,L.ID));
-                        //         // we need to make newly joined clients be shared among the already joined clients
-                        //     }
-                        // } // not needed apparantly, keeping it here just in case it can help down the line
-
                         // send disconnect messages to all other clients
                         Console.WriteLine($"{C.ID} has left the lobby");
                         // remove client
@@ -172,7 +163,7 @@ public class NetLobby : NetObject{
         }
     }
 
-        public override void LobbResponseCommands(MessageData M){
+    public override void LobbResponseCommands(MessageData M){
         // used to handle lobby commands
         // lobby doesnt use this for now
     }
