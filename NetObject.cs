@@ -27,11 +27,13 @@ public abstract class NetObject{
     public List<MessageData> Recieved = new List<MessageData>(); // any commands the Object has to act upon (such as Disconnects or changing host)
     public List<MessageData> Inbound = new List<MessageData>(); // any recieved messages which are not commands for the client
 
+    // packet sending logic variables
     public long ResendTime = 200;
     public int MaxSends = 150; // max tries for sending data (tries to send about for about 30 seconds);
 
+    // used to actually route packets
     public readonly CancellationTokenSource cts = new();
-    public UdpClient udp; // points to self, used for routing packets
+    public UdpClient udp;
 
     // ID info
     public const byte AllSend = 0; // used when a Message is to be sent to every Client on the Lobby
@@ -42,6 +44,9 @@ public abstract class NetObject{
     
     // Client info
     public List<ClientInfo> Clients = new List<ClientInfo>(); // list of all connected Client IDs and codes
+
+    // security
+    public NetSec Sec;
 
     public async Task Handler(){
         // main loop, handles sending messages from MessageList and recieving messages from Lobby
@@ -70,9 +75,8 @@ public abstract class NetObject{
 
     public void GenRecieveManager(){
         // Ack, Lobbresponse and Blank packets are handled the same across all NetObjects
-        List<MessageData> rec = new List<MessageData>(Recieved);
-        for(int i = 0; i < rec.Count; i++){
-            MessageData M = rec[i];
+        for(int i = 0; i < Recieved.Count; i++){
+            MessageData M = Recieved[0];
             if(M.type == Blank){
                 // blank messages do nothing
             }
@@ -80,7 +84,7 @@ public abstract class NetObject{
                 MessageData D = null;
                 try{
                     D = MessageList.Find(p => p.MessageID == M.Message[0]); 
-                    // the packet content is the acknowledged packet ID
+                    // the packet content is the acknowledged packet's ID
                 }
                 catch(NullReferenceException){}
                 if(D != null){
@@ -117,7 +121,7 @@ public abstract class NetObject{
                 // hence we handle them in a function they can ovverride
                 RecieveManager(M);
             }
-            Recieved.Remove(rec[i]);
+            Recieved.Remove(M);
             // removes message
         }
     }
@@ -175,11 +179,11 @@ public abstract class NetObject{
             if(M.type != Ack){
                 ClientInfo? C = null;
                 try{
-                    if(M.type != Connect){
-                        C = Clients.Find(p => p.ID == M.SenderID);
+                    if(M.type == Connect){
+                        C = Clients.Find(p => p.code == Encoding.UTF8.GetString(M.Message));
                     }
                     else{
-                        C = Clients.Find(p => p.code == Encoding.UTF8.GetString(M.Message));
+                        C = Clients.Find(p => p.ID == M.SenderID);
                     }
                 }
                 catch(NullReferenceException){}
