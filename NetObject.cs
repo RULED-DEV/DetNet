@@ -138,11 +138,15 @@ public abstract class NetObject{
             catch (ObjectDisposedException) { return; }
             catch (SocketException) { continue; }
             // try to recieve any inbound UDP data
-            byte[] buffer = r.Buffer;
-            
-            if(buffer[0] == Blank) continue; // skips blanks
 
-            // security checks for data go here
+            byte[]? buffer = Sec.DecryptPacket(r.Buffer);
+            // decrypts recieved packet
+
+            if(buffer == null) continue; // potentially send fail message back?
+            // if it fails decryption we skip it
+
+            if(buffer.Length < 4 || buffer[0] == Blank) continue;
+            // if it is too short or blank we skip it
 
             MessageData M = new MessageData();
             M.type = buffer[0];
@@ -250,6 +254,8 @@ public abstract class NetObject{
         // type, ID, sender, reciever, content
         byte[] packet = [data.type,data.MessageID,data.SenderID,data.recieverID, .. data.Message];
         // builds packet
+
+        packet = Sec.EncryptPacket(packet);
 
         try{
             await udp.SendAsync(packet, packet.Length, reciever.Addr);
