@@ -15,7 +15,10 @@ public class NetClient : NetObject{
         udp = new UdpClient(IPEncoder.DecodeAddr(Code)); // makes new client based off Client Code
     }
     
-    public void JoinLobby(string code){
+    public void JoinLobby(string code, string pass){
+        Sec = new NetSec(pass,code); // creates Sec based on password
+        // if the password is correct we will be able to decrypt/send info
+        
         LobbyCode = code;
         Clients = new List<ClientInfo>();
         
