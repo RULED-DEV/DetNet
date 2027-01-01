@@ -83,7 +83,7 @@ public abstract class NetObject{
             else if(M.type == Ack){
                 MessageData D = null;
                 try{
-                    D = MessageList.Find(p => p.MessageID == M.Message[0]); 
+                    D = MessageList.Find(p => p.MessageID == NetSerializer.FromBytes<ushort>(M.Message[0..2])); 
                     // the packet content is the acknowledged packet's ID
                 }
                 catch(NullReferenceException){}
@@ -93,7 +93,7 @@ public abstract class NetObject{
                     Console.WriteLine($"client Message {M.Message[0]} acknowledged");
                 }
                 // sends a response packet back to Ack the Ack
-                if(M.Message[1] == 0){
+                if(M.Message[2] == 0){
                     // message should be responded to
                     ClientInfo C = null;
                     try{
@@ -104,7 +104,7 @@ public abstract class NetObject{
 
                     if(C != null){
                         D = ResponsePacket(M.MessageID,C);
-                        D.Message[1] = 1; // denotes packet shouldnt be responded to
+                        D.Message[2] = 1; // denotes packet shouldnt be responded to
                         D.MessageID = AssignNewMessID();
                         SendPacket(D,C); // sends one packet every time it recieves an ACK intended for an ACK
                     }
@@ -145,15 +145,15 @@ public abstract class NetObject{
             if(buffer == null) continue; // potentially send fail message back?
             // if it fails decryption we skip it
 
-            if(buffer.Length < 4 || buffer[0] == Blank) continue;
+            if(buffer.Length < 5 || buffer[0] == Blank) continue;
             // if it is too short or blank we skip it
 
             MessageData M = new MessageData();
             M.type = buffer[0];
-            M.MessageID = buffer[1];
-            M.SenderID = buffer[2];
-            M.recieverID = buffer[3];
-            M.Message = buffer[4..];
+            M.MessageID = NetSerializer.FromBytes<ushort>(buffer[1..3]);
+            M.SenderID = buffer[3];
+            M.recieverID = buffer[4];
+            M.Message = buffer[5..];
             // inbound packet is deconstructed into original data
 
             List<MessageData> MDList = MessageList.FindAll(p => p.type == Ack);
@@ -162,7 +162,11 @@ public abstract class NetObject{
             // trims list down to messages sent by this user
             MessageData D = null;
             try{
-                D = MDList.Find(p => p.Message[0] == M.Message[0]);
+                D = MDList.Find(p => 
+                    NetSerializer.FromBytes<ushort>(p.Message[0..2])
+                     == 
+                    NetSerializer.FromBytes<ushort>(M.Message[0..2])
+                );
                 // checks to see if we have an ACK for the recieved message
                 if(D == null){
                     D = Recieved.Find(p => p.MessageID == M.MessageID);
@@ -207,10 +211,6 @@ public abstract class NetObject{
             // any security nonsense goes here
             if(Environment.TickCount64 - M.LastSent >= ResendTime || M.tries == 0){ // after packet has waited we send
 
-                // type, ID, sender, reciever, content
-                byte[] packet = [M.type,M.MessageID,M.SenderID,M.recieverID, .. M.Message];
-                // builds packet
-                
                 ClientInfo C = new ClientInfo();
                 C = Clients.Find(p => p.ID == M.recieverID);
                 if(M.recieverID == AllSend){C = Clients.Find(p => p.ID == LobbyID);}
@@ -239,7 +239,6 @@ public abstract class NetObject{
         M.Message = ContentBytes;
         M.type = type;
 
-        M.FullSend = true;
         M.LastSent = Environment.TickCount64;
         M.tries = 0;
 
@@ -252,7 +251,7 @@ public abstract class NetObject{
 
     public async Task SendPacket(MessageData data, ClientInfo reciever){ // sends one instance of a message to a client
         // type, ID, sender, reciever, content
-        byte[] packet = [data.type,data.MessageID,data.SenderID,data.recieverID, .. data.Message];
+        byte[] packet = [data.type,..NetSerializer.ToBytes(data.MessageID),data.SenderID,data.recieverID,..data.Message];
         // builds packet
 
         packet = Sec.EncryptPacket(packet);
@@ -265,7 +264,7 @@ public abstract class NetObject{
         catch (ObjectDisposedException) { }
     }
 
-    public MessageData ResponsePacket(byte PackID, ClientInfo C){
+    public MessageData ResponsePacket(ushort PackID, ClientInfo C){
 
         if(C == null){Console.WriteLine("error, no client info passed."); return null;}
         // if C fails to initialise or isnt passed we should quit out
@@ -273,14 +272,10 @@ public abstract class NetObject{
         // creates a response packet and sends it
         MessageData M = new MessageData();
         M.type = Ack;
-        byte[] b = new byte[2];
-        b[0] = PackID;
-        b[1] = 0; // not partial response
-        M.Message = b;
+        M.Message = [..NetSerializer.ToBytes(PackID),(byte)0]; // not partial response
         M.MessageID = AssignNewMessID();
         M.recieverID = C.ID;
         M.SenderID = ID.ID;
-        M.FullSend = false;
 
         Console.WriteLine($"{ID.ID} is responding to {C.ID}'s Message");
 
@@ -299,8 +294,8 @@ public abstract class NetObject{
         // handled by inheritors just like RecieveManager
     }
 
-    public byte AssignNewMessID(){
-        byte ID = 1;
+    public ushort AssignNewMessID(){
+        ushort ID = 1;
         for(int i = 0; i < MessageList.Count; i++){
             if(MessageList[i].MessageID == ID){
                 ID = MessageList[i].MessageID;
