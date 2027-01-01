@@ -9,7 +9,9 @@ public class NetLobby : NetObject{
 
     public NetClient HostClient; // so the host can retrieve their client
 
-    public NetLobby(string LobbCode){
+    public NetLobby(string LobbCode, string pass){
+        Sec = new NetSec(pass,LobbCode); // creates Sec based on password
+
         ID.ID = LobbyID;
         // initialises Lobby values
         udp = new UdpClient(IPEncoder.DecodeAddr(LobbCode));
@@ -29,7 +31,7 @@ public class NetLobby : NetObject{
         string PassHostIPCode = IPEncoder.EncodeAddr(IP);
 
         HostClient = new NetClient(PassHostIPCode);
-        HostClient.JoinLobby(PassLobbIPCode);
+        HostClient.JoinLobby(PassLobbIPCode,pass);
 
         StartListening(PassHostIPCode);
         // prepares slot for host, starts listening
