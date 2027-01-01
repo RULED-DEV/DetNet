@@ -99,7 +99,7 @@ public class NetLobby : NetObject{
             ClientInfo C = Clients.Find(p => p.ID == M.Message[0]);
 
             MessageData D = MessageList.Find(p => 
-                p.Message[0] == M.MessageID && 
+                NetSerializer.FromBytes<ushort>(p.Message[0..2]) == M.MessageID && 
                 p.type == Ack &&
                 p.recieverID == C.ID
             );
