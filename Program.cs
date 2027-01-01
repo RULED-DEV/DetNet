@@ -29,7 +29,10 @@ NetLobby? N = null;
 NetClient? C = null;
 
 if(choice2 == "1"){
-    N =  new NetLobby(ClientCode);
+    string pass = "aaa";
+    Console.WriteLine("please input the password : ");
+    pass = Console.ReadLine();
+    N =  new NetLobby(ClientCode,pass);
     C = N.HostClient;
 }
 if(choice2 == "2"){
@@ -145,7 +148,12 @@ public class ChatRoom{
             N.StartListening(code);
         }
         else{
-            C.JoinLobby(code);
+            string pass = "aaa";
+            Console.WriteLine("please input the password : ");
+            pass = Console.ReadLine();
+            // clients need password passed through on join
+
+            C.JoinLobby(code,pass);
         }
     }
 }
