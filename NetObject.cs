@@ -77,7 +77,10 @@ public abstract class NetObject{
         // Ack, Lobbresponse and Blank packets are handled the same across all NetObjects
         for(int i = 0; i < Recieved.Count; i++){
             MessageData M = Recieved[0];
-            if(M.type == Blank){
+            if(M.MessageID == null){
+                Console.WriteLine($"invalid message ID from {M.SenderID}");
+            } 
+            else if(M.type == Blank){
                 // blank messages do nothing
             }
             else if(M.type == Ack){
@@ -299,7 +302,7 @@ public abstract class NetObject{
     }
 
     public ushort AssignNewMessID(byte ClientID){
-        ushort ID = 1;
+        ushort? ID = null;
         for(ushort i = 1; i < 65534; i++){ // loops through every valid ID (1-65,535)
             MessageData M = null;
             try{
