@@ -82,8 +82,12 @@ public abstract class NetObject{
             }
             else if(M.type == Ack){
                 MessageData D = null;
+                ushort MessID = NetSerializer.FromBytes<ushort>(M.Message[0..2]);
                 try{
-                    D = MessageList.Find(p => p.MessageID == NetSerializer.FromBytes<ushort>(M.Message[0..2])); 
+                    D = MessageList.Find(p => 
+                        p.SenderID == M.RecieverID &&
+                        p.MessageID == MessID
+                    ); 
                     // the packet content is the acknowledged packet's ID
                 }
                 catch(NullReferenceException){}
@@ -105,7 +109,7 @@ public abstract class NetObject{
                     if(C != null){
                         D = ResponsePacket(M.MessageID,C);
                         D.Message[2] = 1; // denotes packet shouldnt be responded to
-                        D.MessageID = AssignNewMessID();
+                        D.MessageID = AssignNewMessID(D.RecieverID);
                         SendPacket(D,C); // sends one packet every time it recieves an ACK intended for an ACK
                     }
                     else{
@@ -152,13 +156,13 @@ public abstract class NetObject{
             M.type = buffer[0];
             M.MessageID = NetSerializer.FromBytes<ushort>(buffer[1..3]);
             M.SenderID = buffer[3];
-            M.recieverID = buffer[4];
+            M.RecieverID = buffer[4];
             M.Message = buffer[5..];
             // inbound packet is deconstructed into original data
 
             List<MessageData> MDList = MessageList.FindAll(p => p.type == Ack);
             // pulls all Ack messages
-            MDList = MDList.FindAll(p => p.recieverID == M.SenderID);
+            MDList = MDList.FindAll(p => p.RecieverID == M.SenderID);
             // trims list down to messages sent by this user
             MessageData D = null;
             try{
@@ -212,8 +216,8 @@ public abstract class NetObject{
             if(Environment.TickCount64 - M.LastSent >= ResendTime || M.tries == 0){ // after packet has waited we send
 
                 ClientInfo C = new ClientInfo();
-                C = Clients.Find(p => p.ID == M.recieverID);
-                if(M.recieverID == AllSend){C = Clients.Find(p => p.ID == LobbyID);}
+                C = Clients.Find(p => p.ID == M.RecieverID);
+                if(M.RecieverID == AllSend){C = Clients.Find(p => p.ID == LobbyID);}
                 
                 // pulls client info of the reciever
                 await SendPacket(M,C);
@@ -242,16 +246,16 @@ public abstract class NetObject{
         M.LastSent = Environment.TickCount64;
         M.tries = 0;
 
-        M.MessageID = AssignNewMessID();
+        M.MessageID = AssignNewMessID(recipient);
         M.SenderID = ID.ID;
-        M.recieverID = recipient;
+        M.RecieverID = recipient;
 
         return M;
     }
 
     public async Task SendPacket(MessageData data, ClientInfo reciever){ // sends one instance of a message to a client
         // type, ID, sender, reciever, content
-        byte[] packet = [data.type,..NetSerializer.ToBytes(data.MessageID),data.SenderID,data.recieverID,..data.Message];
+        byte[] packet = [data.type,..NetSerializer.ToBytes(data.MessageID),data.SenderID,data.RecieverID,..data.Message];
         // builds packet
 
         packet = Sec.EncryptPacket(packet);
@@ -273,8 +277,8 @@ public abstract class NetObject{
         MessageData M = new MessageData();
         M.type = Ack;
         M.Message = [..NetSerializer.ToBytes(PackID),(byte)0]; // not partial response
-        M.MessageID = AssignNewMessID();
-        M.recieverID = C.ID;
+        M.MessageID = AssignNewMessID(C.ID);
+        M.RecieverID = C.ID;
         M.SenderID = ID.ID;
 
         Console.WriteLine($"{ID.ID} is responding to {C.ID}'s Message");
@@ -294,17 +298,19 @@ public abstract class NetObject{
         // handled by inheritors just like RecieveManager
     }
 
-    public ushort AssignNewMessID(){
+    public ushort AssignNewMessID(byte ClientID){
         ushort ID = 1;
-        for(int i = 0; i < MessageList.Count; i++){
-            if(MessageList[i].MessageID == ID){
-                ID = MessageList[i].MessageID;
-                ID ++;
+        for(ushort i = 1; i < 65534; i++){ // loops through every valid ID (1-65,535)
+            MessageData M = null;
+            try{
+                M = MessageList.Find(p => 
+                    p.RecieverID == ClientID &&
+                    p.MessageID == i
+                ); // sees if there is a message to be sent to this user with the same ID
             }
+            catch(NullReferenceException){}
+            if(M == null){ID = i; i = 65534;}
         }
-        // goes through all sent messages, ensures no 2 IDs are the same
-
-        // additional check so byte doesnt overflow would be good
         return ID;
     }
 
