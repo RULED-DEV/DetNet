@@ -171,16 +171,18 @@ public class NetLobby : NetObject{
     }
 
     byte NewClientID(){
-        byte ID = 2; // IDs start at 2 going up
-        for(int i = 0; i < Clients.Count; i++){
-            if(Clients[i].ID == ID){
-                ID = Clients[i].ID;
-                ID ++;
+        byte retID = 0;
+        for(byte i = 2; i < 254; i++){ // loops through every valid ID (1-254)
+            ClientInfo C = null;
+            try{
+                C = Clients.Find(p => p.ID == i); // sees if there client with the same ID
+            }
+            catch(NullReferenceException){}
+            if(C == null){
+                retID = i;
+                break;
             }
         }
-        // goes through all users and ensure no 2 IDs are the same
-
-        // additional check so byte doesnt overflow would be good
-        return ID;
+        return retID;
     }
 }
