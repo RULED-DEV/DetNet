@@ -31,6 +31,9 @@ public abstract class NetObject{
     public long ResendTime = 200;
     public int MaxSends = 150; // max tries for sending data (tries to send about for about 30 seconds);
 
+    readonly object IDLock = new(); // used to make AssignNewMessID threadsafe
+    ushort LastUsedID = 1;
+
     // used to actually route packets
     public readonly CancellationTokenSource cts = new();
     public UdpClient udp;
@@ -77,19 +80,22 @@ public abstract class NetObject{
         // Ack, Lobbresponse and Blank packets are handled the same across all NetObjects
         for(int i = 0; i < Recieved.Count; i++){
             MessageData M = Recieved[0];
-            if(M.MessageID == null){
+            if(M.MessageID == 0){
                 Console.WriteLine($"invalid message ID from {M.SenderID}");
+                Recieved.Remove(M);
+                M.MessageID = AssignNewMessID();
+                Recieved.Add(M);
+                continue; // moves Message to the back of the queue, tries to reassign a valid ID
             } 
-            else if(M.type == Blank){
+            if(M.type == Blank){
                 // blank messages do nothing
             }
             else if(M.type == Ack){
                 MessageData D = null;
-                ushort MessID = NetSerializer.FromBytes<ushort>(M.Message[0..2]);
                 try{
                     D = MessageList.Find(p => 
                         p.SenderID == M.RecieverID &&
-                        p.MessageID == MessID
+                        p.MessageID == NetSerializer.FromBytes<ushort>(M.Message[0..2])
                     ); 
                     // the packet content is the acknowledged packet's ID
                 }
@@ -112,7 +118,7 @@ public abstract class NetObject{
                     if(C != null){
                         D = ResponsePacket(M.MessageID,C);
                         D.Message[2] = 1; // denotes packet shouldnt be responded to
-                        D.MessageID = AssignNewMessID(D.RecieverID);
+                        D.MessageID = AssignNewMessID();
                         SendPacket(D,C); // sends one packet every time it recieves an ACK intended for an ACK
                     }
                     else{
@@ -249,7 +255,7 @@ public abstract class NetObject{
         M.LastSent = Environment.TickCount64;
         M.tries = 0;
 
-        M.MessageID = AssignNewMessID(recipient);
+        M.MessageID = AssignNewMessID();
         M.SenderID = ID.ID;
         M.RecieverID = recipient;
 
@@ -271,7 +277,7 @@ public abstract class NetObject{
         catch (ObjectDisposedException) { }
     }
 
-    public MessageData ResponsePacket(ushort PackID, ClientInfo C){
+    public MessageData ResponsePacket(ushort? PackID, ClientInfo C){
 
         if(C == null){Console.WriteLine("error, no client info passed."); return null;}
         // if C fails to initialise or isnt passed we should quit out
@@ -280,7 +286,7 @@ public abstract class NetObject{
         MessageData M = new MessageData();
         M.type = Ack;
         M.Message = [..NetSerializer.ToBytes(PackID),(byte)0]; // not partial response
-        M.MessageID = AssignNewMessID(C.ID);
+        M.MessageID = AssignNewMessID();
         M.RecieverID = C.ID;
         M.SenderID = ID.ID;
 
@@ -301,20 +307,28 @@ public abstract class NetObject{
         // handled by inheritors just like RecieveManager
     }
 
-    public ushort AssignNewMessID(byte ClientID){
-        ushort? ID = null;
-        for(ushort i = 1; i < 65534; i++){ // loops through every valid ID (1-65,535)
-            MessageData M = null;
-            try{
-                M = MessageList.Find(p => 
-                    p.RecieverID == ClientID &&
-                    p.MessageID == i
-                ); // sees if there is a message to be sent to this user with the same ID
+    public ushort AssignNewMessID(){
+        ushort retID = 0;
+        lock(IDLock){
+            // we start from the last used ID so that we dont Ack a message that we dont want Acked
+            for(ushort i = LastUsedID; i < 65534; i++){ // loops through every valid ID (1-65,535)
+                MessageData M = null;
+                try{
+                    M = MessageList.Find(p => p.MessageID == i); // sees if there is a message to be sent to this user with the same ID
+                }
+                catch(NullReferenceException){}
+                if(M == null){
+                    retID = i;
+
+                    LastUsedID = retID;
+                    LastUsedID++ ;
+                    if(LastUsedID >= 65534) LastUsedID = 1;
+                    // updates and loops LastUsedID
+                    break;
+                }
             }
-            catch(NullReferenceException){}
-            if(M == null){ID = i; i = 65534;}
+            return retID;
         }
-        return ID;
     }
 
     public void DisableConnReset(){
