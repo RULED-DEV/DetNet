@@ -23,5 +23,5 @@ public class MessageData{
     // IDs : 
     public ushort MessageID; // copy of the messages ID
     public byte SenderID; // ID of the sender
-    public byte recieverID; // ID of client who will recieve Message
+    public byte RecieverID; // ID of client who will recieve Message
 }

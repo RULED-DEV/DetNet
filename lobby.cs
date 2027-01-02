@@ -101,7 +101,7 @@ public class NetLobby : NetObject{
             MessageData D = MessageList.Find(p => 
                 NetSerializer.FromBytes<ushort>(p.Message[0..2]) == M.MessageID && 
                 p.type == Ack &&
-                p.recieverID == C.ID
+                p.RecieverID == C.ID
             );
             C.DisconnectID = D.MessageID; // begins tracking the disconnects Ack
 
@@ -113,7 +113,7 @@ public class NetLobby : NetObject{
         }
         else{
             // non-special messages get passed along
-            if(M.recieverID == AllSend){
+            if(M.RecieverID == AllSend){
                 // passes Message to all users excluding the lobby
                 foreach(ClientInfo C in Clients){
                     if(C.ID != ID.ID && C.ID != M.SenderID){
@@ -123,7 +123,7 @@ public class NetLobby : NetObject{
             }
             else{
                 // passes it to a specific user
-                MessageList.Add(SendData(M.Message,M.type,M.recieverID));
+                MessageList.Add(SendData(M.Message,M.type,M.RecieverID));
             }
         }
     }
@@ -148,7 +148,7 @@ public class NetLobby : NetObject{
                 if(M == null){
                     // DisconnectID's tracked message is gone, we can safely disconnect
                     if(ID.ID == LobbyID){
-                        MessageList.RemoveAll(p => p.recieverID == C.ID);
+                        MessageList.RemoveAll(p => p.RecieverID == C.ID);
                         Inbound.RemoveAll(p => p.SenderID == C.ID);
                         Recieved.RemoveAll(p => p.SenderID == C.ID);
                         // remove all outgoing messages to client
